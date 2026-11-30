@@ -46,3 +46,7 @@ end $$;
 
 revoke execute on function public.crew_destination_ranking(uuid) from public, anon;
 grant execute on function public.crew_destination_ranking(uuid) to authenticated;
+
+-- Hardening: read-only reference data for signed-in users, nothing for anonymous visitors.
+revoke all on public.destination_coverage from anon;
+revoke insert, update, delete, truncate on public.destination_coverage from authenticated;

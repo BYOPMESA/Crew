@@ -85,7 +85,7 @@ The table below is what each piece needs, and what a project WITHOUT the migrati
 | Piece | Needs a new migration? | Without it |
 |---|---|---|
 | Where to, Stays list (not shortlisting), Experiences list | no | works |
-| Where to + Picks (PR #49) | `20261127060000_destination_ranking` (**NOT applied to the hosted project**) | works: ranked from the organiser's own interests only, and says so |
+| Where to + Picks (PR #49) | `20261130173315_destination_ranking` (applied 30 Nov 2026) | works: ranked from the organiser's own interests only, and says so |
 | Plan generation (uses crew-wide interest counts) | `crew_preferences` (applied) | falls back to the organiser's own answers |
 | Plan | `20261130100100_trip_plan_column` | plain "needs a database update" page |
 | Stays shortlist | `20261130100200_stays_shortlist` | list works, shortlisting disabled |
@@ -99,8 +99,10 @@ returns place ids and ranks only (never other members' interests or budgets). `s
 are not destination lists: they hold content for a place, found by its lower-cased name. All 10 catalogue places have
 plan and stay content (a freely typed place with none answers "no data yet" instead of guessing). Picks rank on interests
 only: the sourced catalogue has no vibe or budget data, so those are not used (and none is invented).
-The destination_ranking migration is in the repo but must NOT be applied to the hosted project until approved; its
-timestamp (20261127) sorts before the already-applied 20261130 migrations.
+The destination_ranking migration (PR #49) was applied to the hosted project on 30 Nov 2026 with two extra hardening lines
+(no anon access to destination_coverage, no write rights for signed-in users). Checked on the hosted project: 21 tables all
+with RLS; the function refuses a non-organiser and anonymous callers, and returns only place ids and ranks to the organiser.
+The local file carries the version Supabase recorded.
 
 Honesty rules kept: no prices, ratings, reviews or "match %" anywhere (none are real data). Destinations, things to do
 and stay IDEAS (an area plus a kind of stay, not real properties) come from fixed local content in `server/data`.
