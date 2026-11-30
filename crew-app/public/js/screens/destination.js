@@ -8,13 +8,17 @@ const LIMITS = 'Based on interests only. Budget, vibe and stay style are not use
 
 /** The one sentence that says what the ordering is. Never states how many people or which interests. */
 function basisNote(data) {
-  if (!data.basis.ranked) return 'No interests saved yet, so nothing is ranked. Save your preferences to get picks.';
+  if (!data.basis.ranked) return 'Save your preferences and we will order these places by how well they fit your interests.';
   if (!data.destinations.some((d) => d.rank)) return `None of the places on this list has a named activity for the interests ${data.basis_source === 'you_only' ? 'you saved' : 'your crew saved'}. You can still search or type any destination. ${LIMITS}`;
   const who = data.basis_source === 'you_only' ? 'the interests you saved (crew-wide picks are not available on this server yet)' : 'the interests your crew saved';
   return `Ordered by how many of ${who} each place has named activities for. ${LIMITS}`;
 }
 
-const highlightText = (d) => d.highlights.map((x) => x.label).join(' · ');
+/** The place's named activities, e.g. "A · B · C". In the long list only the first few are shown (with "+N more") so cards scan quickly. */
+const highlightText = (d, max = Infinity) => {
+  const labels = d.highlights.map((x) => x.label);
+  return labels.length > max ? `${labels.slice(0, max).join(' · ')} · +${labels.length - max} more` : labels.join(' · ');
+};
 const sourceLink = (d) => {
   const official = d.highlights.find((x) => x.tier === 'official');
   return h('div', { class: 'src' },
@@ -55,7 +59,7 @@ export async function destinationScreen(me, { params }) {
   const err = errorBox();
   let selected = data.current ?? null;
 
-  const search = h('input', { id: 'dest-search', type: 'search', maxlength: 120, placeholder: 'Search a destination', autocomplete: 'off', 'aria-label': 'Search a destination', value: selected ?? '' });
+  const search = h('input', { id: 'dest-search', type: 'search', maxlength: 120, placeholder: 'Search a destination', autocomplete: 'off', 'aria-label': 'Search a destination' }); // starts empty so all places show; a saved choice is just highlighted
   const results = h('div', { class: 'sec dlist' });
   const cta = h('button', { class: 'cta', type: 'button' }, 'Continue ', icon('arrow'));
 
@@ -68,7 +72,7 @@ export async function destinationScreen(me, { params }) {
           photo(d),
           h('div', { class: 'dtx' },
             h('div', { class: 'nm' }, d.name, d.rank && d.rank <= 3 ? h('span', { class: 'chip sel filter' }, d.rank === 1 ? 'Best fit' : `Fit #${d.rank}`) : null),
-            h('div', { class: 'tg' }, highlightText(d)),
+            h('div', { class: 'tg' }, highlightText(d, 3)),
           ),
         ),
         sourceLink(d),
@@ -82,10 +86,10 @@ export async function destinationScreen(me, { params }) {
     }
     if (!rows.length) rows.push(h('div', { class: 'tg' }, 'Nothing matches. Type the place you want and use it.'));
     results.replaceChildren(...rows);
-    cta.firstChild.textContent = selected ? `Create trip with ${selected} ` : 'Pick a place to continue ';
+    cta.firstChild.textContent = selected ? `Continue with ${selected} ` : 'Pick a place to continue ';
     cta.disabled = !selected;
   };
-  search.addEventListener('input', () => { if (selected && selected !== search.value.trim()) selected = null; paint(); });
+  search.addEventListener('input', paint); // typing only filters the list; it never un-chooses your pick
   cta.addEventListener('click', () => choose(params.id, selected, cta, err, `/trips/${params.id}`));
   paint();
 
@@ -121,8 +125,8 @@ export async function picksScreen(me, { params }) {
       link(`/trips/${params.id}/preferences`, { class: 'cta2', style: 'margin-top:12px' }, data.basis.ranked ? 'Review my preferences' : 'Save my preferences')));
   } else {
     top.forEach((d, i) => {
-      const lock = h('button', { type: 'button', class: i === 0 ? 'cta' : 'cta2', 'data-lock': d.name }, `Lock ${d.name} · invite the crew`);
-      lock.addEventListener('click', () => choose(params.id, d.name, lock, err, `/trips/${params.id}/invite`));
+      const lock = h('button', { type: 'button', class: i === 0 ? 'cta' : 'cta2', 'data-lock': d.name }, `Choose ${d.name}`);
+      lock.addEventListener('click', () => choose(params.id, d.name, lock, err, `/trips/${params.id}`));
       body.push(
         h('div', { class: 'rank' },
           photo(d, 'big'),

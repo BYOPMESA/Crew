@@ -141,3 +141,57 @@ describe('one Where-to flow: basics -> /where -> dashboard or picks, no dead end
     assert.deepEqual(calls.find((c) => c.method === 'PATCH').body, { destination: 'Coorg' });
   });
 });
+
+describe('Where-to polish', () => {
+  const calls = () => mockApi(routes(payload(['Beaches']), { [`PATCH /api/trips/${ID}`]: ({ body }) => ({ id: ID, ...body }) }));
+
+  test('the search box starts empty so every place shows, and a saved choice is just highlighted', async () => {
+    mockApi(routes(payload(['Beaches'], { current: 'Gokarna' })));
+    const node = mount(await destinationScreen(ME, { params: { id: ID } }));
+    assert.equal(node.querySelector('#dest-search').value, '');
+    assert.equal(node.querySelectorAll('[data-dest]').length, 10);
+    assert.equal(node.querySelectorAll('.dest.hl').length, 1);
+    assert.equal(node.querySelector('.dest.hl [data-dest]').dataset.dest, 'Gokarna');
+    assert.equal(node.querySelector('button.cta').disabled, false);
+  });
+
+  test('typing only filters: it does not un-choose the saved place', async () => {
+    mockApi(routes(payload(['Beaches'], { current: 'Gokarna' })));
+    const node = mount(await destinationScreen(ME, { params: { id: ID } }));
+    const search = node.querySelector('#dest-search');
+    search.value = 'jaipur';
+    search.dispatchEvent(new window.Event('input'));
+    assert.equal(node.querySelector('button.cta').disabled, false);
+    assert.match(text(node.querySelector('button.cta')), /Continue with Gokarna/);
+  });
+
+  test('the button says Continue (the trip already exists), and no interests gives a friendly prompt, not a warning', async () => {
+    calls();
+    const node = mount(await destinationScreen(ME, { params: { id: ID } }));
+    node.querySelector('[data-dest="Goa"]').click();
+    assert.equal(text(node.querySelector('button.cta')), 'Continue with Goa');
+    assert.ok(!/Create trip/.test(text(node)));
+    mockApi(routes(payload([])));
+    const empty = text(mount(await destinationScreen(ME, { params: { id: ID } })));
+    assert.match(empty, /Save your preferences and we will order these places/);
+    assert.ok(!/No interests saved yet|nothing is ranked/.test(empty));
+  });
+
+  test('cards show at most three activities with "+N more", so they scan quickly', async () => {
+    mockApi(routes(payload(['Beaches'])));
+    const node = mount(await destinationScreen(ME, { params: { id: ID } }));
+    const goa = node.querySelector('[data-dest="Goa"]').closest('.dest');
+    assert.match(text(goa.querySelector('.tg')), /\+3 more$/, 'Goa has 6 named activities, 3 shown');
+    assert.equal(text(goa.querySelector('.tg')).split(' · ').length, 4);
+  });
+
+  test('picks: the button says Choose and goes back to the dashboard, not to the invite page', async () => {
+    const c = mockApi(routes(payload(['Treks', 'Cafes']), { [`PATCH /api/trips/${ID}`]: { destination: 'Manali' } }));
+    const node = mount(await picksScreen(ME, { params: { id: ID } }));
+    assert.match(text(node.querySelector('[data-lock="Manali"]')), /^Choose Manali$/);
+    node.querySelector('[data-lock="Manali"]').click();
+    await tick(30);
+    assert.deepEqual(c.find((x) => x.method === 'PATCH').body, { destination: 'Manali' });
+    assert.equal(window.location.pathname, `/trips/${ID}`);
+  });
+});

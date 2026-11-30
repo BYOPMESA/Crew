@@ -96,8 +96,9 @@ One Where-to flow: basics, then `/trips/:id/where` (search, sourced catalogue, o
 PATCH `/api/trips/:id`, then the dashboard; `/picks` is reachable from it. The catalogue (`server/data/destinations.js`,
 10 places from Wikivoyage with official links and licensed photos) is the ONLY destination list. The ranking endpoint
 returns place ids and ranks only (never other members' interests or budgets). `server/data/activities.js` and `stays.js`
-are not destination lists: they hold content for a place, found by its lower-cased name, and only some places have it
-(plans and stays for Hampi, Havelock and Udaipur answer "no data yet" instead of guessing).
+are not destination lists: they hold content for a place, found by its lower-cased name. All 10 catalogue places have
+plan and stay content (a freely typed place with none answers "no data yet" instead of guessing). Picks rank on interests
+only: the sourced catalogue has no vibe or budget data, so those are not used (and none is invented).
 The destination_ranking migration is in the repo but must NOT be applied to the hosted project until approved; its
 timestamp (20261127) sorts before the already-applied 20261130 migrations.
 

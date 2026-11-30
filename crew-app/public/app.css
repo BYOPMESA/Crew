@@ -105,7 +105,7 @@ a.next:hover { transform: translateY(-1px); }
 .dest .nm { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 .tg { font-size: 12.5px; line-height: 1.4; color: var(--mut); }
 .tg.tgsub { font-size: 11.5px; opacity: .85; }
-.dest .tg { margin-top: 3px; }
+.dest .tg { margin-top: 3px; color: var(--ink); opacity: .78; } /* darker than the muted grey so activity lines are easier to read */
 .dest .src, .rank .src { font-size: 11.5px; color: var(--teal-deep); margin: 4px 0 0 96px; }
 .rank .src { margin: 0; }
 .rank .rbody { padding: 12px 14px 14px; display: grid; gap: 6px; }

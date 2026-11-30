@@ -140,3 +140,14 @@ describe('settle up: integer paise, fewest payments', () => {
     assert.deepEqual(minimalPayments({ a: 0, b: 0 }), []);
   });
 });
+
+describe('every place on the Where-to list has plan and stay content', () => {
+  test('Hampi, Havelock and Udaipur build a plan and have stay ideas, so choosing them is not a dead end', () => {
+    for (const place of ['Hampi', 'Havelock', 'Udaipur']) {
+      const plan = buildPlan({ destination: place, startDate: '2026-12-20', endDate: '2026-12-23', now: () => new Date('2026-11-30T10:00:00Z') });
+      assert.equal(plan.destination, place);
+      assert.equal(plan.days.length, 3);
+      assert.equal(staysFor(place.toLowerCase()).length, 4, place);
+    }
+  });
+});
