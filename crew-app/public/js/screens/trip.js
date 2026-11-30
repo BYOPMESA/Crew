@@ -140,6 +140,6 @@ export async function tripScreen(me, { params }) {
           .map(([path, label]) => link(`/trips/${params.id}/${path}`, { class: 'chip' }, label))),
     ),
     h('div', { class: 'grow' }),
-    bottomNav('home'),
+    bottomNav('home', params.id),
   );
 }

@@ -8,6 +8,7 @@ const ICONS = {
   arrow: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`,
   pin: `<svg width="26" height="26" viewBox="0 0 24 24" ${stroke}><path d="M12 21s7-6.2 7-11a7 7 0 0 0-14 0c0 4.8 7 11 7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>`,
   search: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#6E847F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>`,
+  briefcase: `<svg width="22" height="22" viewBox="0 0 24 24" ${stroke}><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 13h18"/></svg>`,
   sparkle: `<svg width="12" height="12" viewBox="0 0 24 24" fill="#8A6400"><path d="M12 1l2.6 8.4L23 12l-8.4 2.6L12 23l-2.6-8.4L1 12l8.4-2.6z"/></svg>`,
   check: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>`,
   // Up next row icons (A12 mockup uses 16px glyphs in a tinted square)
@@ -46,10 +47,11 @@ export const backLink = (href, label = 'Back') =>
 
 export const avatar = (letter, tone = 't') => h('div', { class: `step-av` }, letter);
 
-export function bottomNav(active) {
-  const item = (href, name, label) =>
-    link(href, { class: active === name ? 'on' : '', 'aria-label': label, title: label, 'aria-current': active === name ? 'page' : null }, icon(name));
-  return h('nav', { class: 'nav', 'aria-label': 'Main' }, item('/', 'home', 'Home'), item('/profile', 'person', 'Profile'));
+/** Bottom bar. Inside a trip (tripId given) it also has the trip's Expenses tab, as in the expenses mockups. */
+export function bottomNav(active, tripId = null) {
+  const item = (href, name, label, key = name) =>
+    link(href, { class: active === key ? 'on' : '', 'aria-label': label, title: label, 'aria-current': active === key ? 'page' : null }, icon(name));
+  return h('nav', { class: 'nav', 'aria-label': 'Main' }, item('/', 'home', 'Home'), tripId && item(`/trips/${tripId}/expenses`, 'briefcase', 'Expenses', 'expenses'), item('/profile', 'person', 'Profile'));
 }
 
 /** Inline error area that screen readers announce. */

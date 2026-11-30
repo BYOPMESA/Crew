@@ -2,7 +2,7 @@ import { api } from '../lib/api.js';
 import { h } from '../lib/dom.js';
 import { firstName } from '../lib/format.js';
 import { head, money } from '../lib/trip-ui.js';
-import { busy, errorBox, link, screen } from '../lib/ui.js';
+import { bottomNav, busy, errorBox, link, screen } from '../lib/ui.js';
 
 /** A19 / B10: the fewest payments that settle everyone. "Mark paid" records a payment (cash or any other way). */
 export async function settleScreen(me, { params }) {
@@ -42,5 +42,5 @@ export async function settleScreen(me, { params }) {
     ].filter(Boolean)); // replaceChildren would print a literal "false" for a skipped item
   }
   paint();
-  return screen(head(`/trips/${id}/expenses`, 'Back to expenses', 'Trip expenses', 'Settle ', h('em', {}, 'up.')), root, link(`/trips/${id}/expenses`, { class: 'cta2' }, 'Back to expenses'));
+  return screen(head(`/trips/${id}/expenses`, 'Back to expenses', 'Trip expenses', 'Settle ', h('em', {}, 'up.')), root, link(`/trips/${id}/expenses`, { class: 'cta2' }, 'Back to expenses'), bottomNav('expenses', id));
 }

@@ -419,3 +419,18 @@ describe('experiences (A14 / A14b)', () => {
     assert.ok([...node.querySelectorAll('button')].filter((b) => b.textContent === 'Vote').every((b) => b.disabled));
   });
 });
+
+describe('bottom bar: Expenses tab (as in the a18/a19/b09/b10 mockups)', () => {
+  const members = [{ user_id: 'me-1', display_name: 'Saqeeb Chand', role: 'organiser' }];
+  const empty = { members, total_minor: 0, my_share_minor: 0, i_owe_minor: 0, by_category: [], expenses: [] };
+
+  test('Expenses and Settle up show the bar with the Expenses tab marked as the current page', async () => {
+    mockApi({ [`GET ${T('/expenses')}`]: empty, [`GET ${T('/settle')}`]: { me: 'me-1', owed_to_me_minor: 0, i_owe_minor: 0, payments: [], settled_up: true } });
+    for (const screenFn of [expensesScreen, settleScreen]) {
+      const node = mount(await screenFn(ME, params));
+      const tabs = [...node.querySelectorAll('nav[aria-label="Main"] a')].map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]);
+      assert.deepEqual(tabs, [['Home', '/'], ['Expenses', `/trips/${ID}/expenses`], ['Profile', '/profile']]);
+      assert.equal(node.querySelector('nav a[aria-current="page"]').getAttribute('aria-label'), 'Expenses');
+    }
+  });
+});
