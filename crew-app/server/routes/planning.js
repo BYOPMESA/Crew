@@ -1,12 +1,10 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { activitiesFor, experiencesFor } from '../data/activities.js';
-import { destinationByName } from '../data/destinations.js';
+import { activitiesFor, experiencesFor, placeKey } from '../data/activities.js';
 import { staysFor } from '../data/stays.js';
 import { parse, sendDbError, wrap } from '../lib/http.js';
 import { rupeesToMinor, splitEqual } from '../lib/money.js';
 import { buildPlan, PlanError, selectOption } from '../lib/plan.js';
-import { rankDestinations } from '../lib/picks.js';
 import { balancesFrom, minimalPayments } from '../lib/settle.js';
 import { requireAuth } from '../middleware/auth.js';
 import { uuidParam } from '../schemas.js';
@@ -43,7 +41,7 @@ export function planningRoutes({ gateway, config }) {
   // Validate :id for everything under /api/trips/:id, then only require a session for the paths handled here
   // (everything else falls through to the other trip routes untouched).
   router.use((req, res, next) => (uuidParam.safeParse(req.params.id).success ? next() : res.status(404).json({ error: 'not_found' })));
-  router.use(['/picks', '/plan', '/stays', '/votes', '/experiences', '/expenses', '/settle', '/settlements'], auth);
+  router.use(['/plan', '/stays', '/votes', '/experiences', '/expenses', '/settle', '/settlements'], auth);
 
   async function loadTrip(req, res) {
     const { data, error } = await req.db
@@ -78,21 +76,7 @@ export function planningRoutes({ gateway, config }) {
     return error ? { error } : { list: data.map((m) => ({ user_id: m.user_id, display_name: m.display_name, role: m.role })) };
   }
 
-  // ---------------------------------------------------------------- picks (A08)
-  router.get(
-    '/picks',
-    wrap(async (req, res) => {
-      const trip = await loadTrip(req, res);
-      if (!trip) return;
-      const prefs = await crewPreferences(req);
-      if (prefs.error) return sendDbError(res, prefs.error);
-      const budget = await req.db.rpc('crew_budget', { p_trip: req.params.id });
-      if (budget.error) return sendDbError(res, budget.error);
-      const averageMinor = budget.data?.[0]?.average_minor ?? null;
-      const picks = rankDestinations({ interests: prefs.interests, vibes: prefs.vibes, averageMinor, submitted: prefs.submitted });
-      res.json({ picks, current: trip.destination, is_organiser: trip.is_organiser, basis: { submitted: prefs.submitted, has_budget: averageMinor != null, personal_only: prefs.personal_only } });
-    }),
-  );
+  // (Destination picks, A08, live in routes/trips.js: GET /:id/destinations.)
 
   // ---------------------------------------------------------------- plan (A10 / A11 / B07)
   router.get(
@@ -153,8 +137,7 @@ export function planningRoutes({ gateway, config }) {
 
   // ---------------------------------------------------------------- stays (A15 / A16)
   const staysOf = (trip) => {
-    const dest = destinationByName(trip.destination);
-    return dest ? staysFor(dest.id) : [];
+    return staysFor(placeKey(trip.destination));
   };
   async function shortlistRows(req) {
     const { data, error } = await req.db.from('stays_shortlist').select('stay_id, user_id').eq('trip_id', req.params.id);
@@ -239,8 +222,7 @@ export function planningRoutes({ gateway, config }) {
     wrap(async (req, res) => {
       const trip = await loadTrip(req, res);
       if (!trip) return;
-      const dest = destinationByName(trip.destination);
-      const experiences = dest ? experiencesFor(dest.id) : [];
+      const experiences = experiencesFor(placeKey(trip.destination));
       res.json({ destination: trip.destination, supported: experiences.length > 0, experiences });
     }),
   );
@@ -248,9 +230,8 @@ export function planningRoutes({ gateway, config }) {
   // ---------------------------------------------------------------- votes (A17 / B08)
   async function optionsFor(req, trip, scope) {
     if (scope === 'plan') return ['yes', 'change'];
-    const dest = destinationByName(trip.destination);
-    if (!dest) return [];
-    return scope === 'stay' ? staysFor(dest.id).map((s) => s.id) : activitiesFor(dest.id).map((a) => a.id);
+    const key = placeKey(trip.destination);
+    return scope === 'stay' ? staysFor(key).map((s) => s.id) : activitiesFor(key).map((a) => a.id);
   }
 
   router.get(
@@ -272,13 +253,12 @@ export function planningRoutes({ gateway, config }) {
       const s = await shortlistRows(req);
       const stays = staysOf(trip);
       const shortlisted = new Set((s.rows ?? []).map((r) => r.stay_id));
-      const dest = destinationByName(trip.destination);
       res.json({
         is_organiser: trip.is_organiser,
         destination: trip.destination,
         plan: { available: hasPlan, ...summaries.plan, mine: mine.plan ?? null },
         stay: { options: stays.filter((x) => shortlisted.has(x.id)), ...summaries.stay, mine: mine.stay ?? null },
-        experience: { options: dest ? experiencesFor(dest.id) : [], ...summaries.experience, mine: mine.experience ?? null },
+        experience: { options: experiencesFor(placeKey(trip.destination)), ...summaries.experience, mine: mine.experience ?? null },
       });
     }),
   );

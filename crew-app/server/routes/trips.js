@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { parse, sendDbError, wrap } from '../lib/http.js';
+import { rankDestinations, rankFromServer } from '../lib/destinations.js';
 import { rupeesToMinor } from '../lib/money.js';
 import { requireAuth } from '../middleware/auth.js';
 import {
@@ -86,6 +87,41 @@ export function tripRoutes({ gateway, config }) {
         crew_budget: { average_minor: b.average_minor, submitted: b.submitted, expected: b.expected },
         my_preferences: prefs.data,
         my_budget_minor: mine.data?.amount_minor ?? null,
+      });
+    }),
+  );
+
+  // A07/A08: destinations ranked from the crew's saved interests. Organiser only (they choose the destination).
+  router.get(
+    '/:id/destinations',
+    wrap(async (req, res) => {
+      const { id } = req.params;
+      const { data: trip, error } = await req.db.from('trips').select('id, organiser_id, destination').eq('id', id).single();
+      if (error) return sendDbError(res, error);
+      if (trip.organiser_id !== req.user.id) return res.status(404).json({ error: 'not_found' });
+
+      const [ranking, mine] = await Promise.all([
+        req.db.rpc('crew_destination_ranking', { p_trip: id }),
+        req.db.from('preferences').select('interests, must_visit').eq('trip_id', id).eq('user_id', req.user.id).maybeSingle(),
+      ]);
+      if (mine.error) return sendDbError(res, mine.error);
+
+      // The database ranks the whole crew and returns only place ids and ranks. Without the migration, fall back to the
+      // organiser's own interests and say so, rather than fail.
+      let source = 'crew';
+      let ranked;
+      if (ranking.error) {
+        if (!['PGRST202', '42883'].includes(ranking.error.code)) return sendDbError(res, ranking.error);
+        source = 'you_only';
+        ranked = rankDestinations({ interests: mine.data?.interests ?? [], mustVisit: mine.data?.must_visit ?? null });
+      } else {
+        ranked = rankFromServer({ saved: ranking.data?.saved, places: ranking.data?.places ?? [], mustVisit: mine.data?.must_visit ?? null });
+      }
+      res.json({
+        ...ranked,
+        basis_source: source,
+        current: trip.destination ?? null,
+        prices: 'not_available',
       });
     }),
   );

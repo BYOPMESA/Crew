@@ -1,4 +1,4 @@
-// The seven planning screens rendered by the REAL browser modules under jsdom with a faked API. mount() also scans
+// The six planning screens (plan, stays, vote, expenses, settle up, experiences) rendered by the REAL browser modules under jsdom with a faked API. mount() also scans
 // for stray null/undefined text and runs the structural accessibility audit on every screen.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
@@ -7,7 +7,6 @@ import { clearMe } from '../../public/js/lib/api.js';
 import { start } from '../../public/js/lib/router.js';
 import { experiencesScreen } from '../../public/js/screens/experiences.js';
 import { expensesScreen } from '../../public/js/screens/expenses.js';
-import { picksScreen } from '../../public/js/screens/picks.js';
 import { planScreen } from '../../public/js/screens/plan.js';
 import { settleScreen } from '../../public/js/screens/settle.js';
 import { stayDetailScreen, staysScreen } from '../../public/js/screens/stays.js';
@@ -25,63 +24,6 @@ const no$ = (node) => assert.ok(!/\$|undefined/.test(text(node)));
 beforeEach(() => {
   clearMe();
   resetDom(`/trips/${ID}`);
-});
-
-describe('picks (A08)', () => {
-  const picks = [
-    { id: 'goa', name: 'Goa', photo: 'beach', why: 'Matches your Beaches + Nightlife picks.' },
-    { id: 'gokarna', name: 'Gokarna', photo: 'gokarna', why: "Fits the crew's budget range." },
-    { id: 'pondicherry', name: 'Pondicherry', photo: 'pondicherry', why: 'A popular place to start.' },
-  ];
-  const data = (over = {}) => ({ picks, current: null, is_organiser: true, basis: { submitted: 2, has_budget: true, personal_only: false }, ...over });
-
-  test('shows the picks in the order the server ranked them, each with a photo, a name and a one-line why', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data() });
-    const node = mount(await picksScreen(ME, params));
-    assert.match(text(node.querySelector('h1')), /Picks for your crew/);
-    assert.ok(text(node).indexOf('Goa') < text(node).indexOf('Gokarna') && text(node).indexOf('Gokarna') < text(node).indexOf('Pondicherry'));
-    assert.match(text(node), /Matches your Beaches \+ Nightlife picks\./);
-    assert.match(text(node), /Ranked from 2 saved preference sets and the crew's average budget/);
-    assert.equal(node.querySelectorAll('[style*="/assets/photos/"]').length, 3);
-    assert.ok(!text(node).includes('₹') && !/\d+%/.test(text(node)), 'no invented prices or match percentages');
-    assert.ok(!/\bAI\b/.test(text(node)), 'not called AI');
-  });
-
-  test('tapping a card saves it as the trip destination through the existing update route, then opens the trip', async () => {
-    const calls = mockApi({ [`GET ${T('/picks')}`]: data(), [`PATCH ${T('')}`]: ({ body }) => ({ id: ID, ...body }) });
-    const node = mount(await picksScreen(ME, params));
-    node.querySelector('button[aria-label="Choose Gokarna"]').click();
-    await tick(30);
-    const patch = calls.filter((c) => c.method === 'PATCH');
-    assert.equal(patch.length, 1);
-    assert.deepEqual(patch[0].body, { destination: 'Gokarna' });
-    assert.equal(window.location.pathname, `/trips/${ID}`);
-  });
-
-  test('honest about thin data: nothing saved yet, or only your own answers', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data({ basis: { submitted: 0, has_budget: false, personal_only: false } }) });
-    let node = mount(await picksScreen(ME, params));
-    assert.match(text(node), /No preferences are saved yet/);
-    assert.equal(node.querySelector('.badge.best'), null, 'no "top pick" claim without any data');
-    mockApi({ [`GET ${T('/picks')}`]: data({ basis: { submitted: 1, has_budget: false, personal_only: true } }) });
-    node = mount(await picksScreen(ME, params));
-    assert.match(text(node), /your own saved preferences/);
-  });
-
-  test('a member sees the picks but cannot choose; a failed save shows the error and stays', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data({ is_organiser: false }) });
-    let node = mount(await picksScreen(ME, params));
-    assert.equal(node.querySelectorAll('button[aria-label^="Choose"]').length, 0);
-    assert.match(text(node), /Only the organiser can choose/);
-
-    mockApi({ [`GET ${T('/picks')}`]: data(), [`PATCH ${T('')}`]: { status: 404, body: { error: 'not_found', message: 'Not found.' } } });
-    resetDom(`/trips/${ID}/picks`);
-    node = mount(await picksScreen(ME, params));
-    node.querySelector('button[aria-label="Choose Goa"]').click();
-    await tick(30);
-    assert.equal(node.querySelector('.err').hidden, false);
-    assert.equal(window.location.pathname, `/trips/${ID}/picks`);
-  });
 });
 
 describe('plan (A10 / A11 / B07)', () => {
