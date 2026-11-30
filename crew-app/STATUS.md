@@ -69,12 +69,18 @@ Deliberately NOT built, because there is no real data source and the PRD forbids
 - Email provider (#17) or defer email invites (#16).
 - Whether Confirm email stays on for the demo.
 
-## Planning features (built 30 Nov 2026, NOT yet applied to the hosted database, NOT yet clicked through in a real browser)
+## Planning features (built 30 Nov 2026; migrations APPLIED to the hosted project the same day; NOT yet clicked through in a real browser)
+
+Hosted check after applying: 20 tables, all with RLS on (46 policies); `trips.plan` exists; the three new functions are
+callable by signed-in users only (not anon/public) with an empty search_path; no anon grants on the new tables; trips,
+invitations and users counts unchanged. The local migration files carry the versions Supabase recorded.
 
 Screens: `/trips/:id/where` (A07), `/picks` (A08), `/plan` (A10/A11/B07), `/stays` and `/stays/:id` (A15/A16),
 `/experiences` (A14), `/vote` (A17/B08), `/expenses` (A18) and `/settle` (A19/B10).
 Verified with: pure-logic tests (ranking order, plan builder, settle-up maths), route tests over HTTP against real
 Postgres running the real migrations (RLS, one-vote-per-member, rounding, organiser-only), and jsdom screen tests.
+
+The table below is what each piece needs, and what a project WITHOUT the migrations shows (all applied on the hosted project now).
 
 | Piece | Needs a new migration? | Without it |
 |---|---|---|
