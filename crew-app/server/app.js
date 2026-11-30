@@ -6,6 +6,7 @@ import { errorHandler, wrap } from './lib/http.js';
 import { requestLog, sameOriginWrites, securityHeaders } from './middleware/security.js';
 import { authRoutes, meRoute } from './routes/auth.js';
 import { publicInvitationRoutes, tripInvitationRoutes } from './routes/invitations.js';
+import { planningRoutes } from './routes/planning.js';
 import { tripRoutes } from './routes/trips.js';
 
 const publicDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
@@ -28,6 +29,7 @@ export function createApp({ config, gateway }) {
   app.use('/api/auth', authRoutes(deps));
   app.use('/api/me', meRoute(deps));
   app.use('/api/trips/:id/invitations', tripInvitationRoutes(deps));
+  app.use('/api/trips/:id', planningRoutes(deps)); // picks, plan, stays, votes, experiences, expenses; other paths fall through
   app.use('/api/trips', tripRoutes(deps));
   app.use('/api/invitations', publicInvitationRoutes(deps));
   app.use('/api', (req, res) => res.status(404).json({ error: 'not_found' }));

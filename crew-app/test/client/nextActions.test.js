@@ -103,7 +103,7 @@ describe('organiser', () => {
     const r = run({ invites: null, trip: EMPTY_TRIP, members: [person(ME, 'S', 'organiser')] });
     assert.deepEqual(ids(r), ['my-preferences', 'basics', 'destination']);
     assert.ok(!ids(run({ invites: null })).includes('invite'), 'does not nag to invite when it cannot know');
-    assert.deepEqual(ids(run({ invites: null })), ['all-caught-up']);
+    assert.deepEqual(ids(run({ invites: null })), ['stays']);
   });
 });
 
@@ -164,13 +164,13 @@ describe('plain member (invitee)', () => {
     const waiting = asMember({ members: [person('org', 'Chris', 'organiser', true, true), person(ME, 'Saqeeb', 'member', true, true), person('c', 'Manas')] });
     assert.equal(item(waiting, 'waiting').title, 'Waiting on Manas');
     const ready = asMember({ members: [person('org', 'Chris', 'organiser', true, true), person(ME, 'Saqeeb', 'member', true, true)] });
-    assert.deepEqual(ids(ready), ['crew-ready']);
+    assert.deepEqual(ids(ready), ['crew-ready', 'stays']);
   });
 
-  test('member alone and done with a complete trip: caught-up fallback so the list is never empty', () => {
+  test('member alone and done with a complete trip: the stay ideas, so the list is never empty', () => {
     const r = asMember({ members: [person(ME, 'Saqeeb', 'member', true, true)] });
-    assert.deepEqual(ids(r), ['all-caught-up']);
-    assert.equal(r.primaryId, null);
+    assert.deepEqual(ids(r), ['stays']);
+    assert.equal(r.primaryId, 'stays');
   });
 });
 

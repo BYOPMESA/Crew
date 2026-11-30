@@ -13,9 +13,9 @@ before(async () => {
 after(() => db.close()); // an open PGlite instance keeps the test process alive
 
 describe('harness fidelity (real migrations, real RLS)', () => {
-  test('both migrations applied; 17 public tables, all with RLS on', async () => {
+  test('all migrations applied; 20 public tables (17 foundation + stays_shortlist, option_votes, vote_locks), all with RLS on', async () => {
     const t = await admin(db).rows(`select count(*)::int n, count(*) filter (where rowsecurity)::int rls from pg_tables where schemaname = 'public'`);
-    assert.deepEqual(t[0], { n: 17, rls: 17 });
+    assert.deepEqual(t[0], { n: 20, rls: 20 });
   });
 
   test('the signup trigger created a profile for each user', async () => {

@@ -132,6 +132,13 @@ export async function tripScreen(me, { params }) {
       link(`/trips/${params.id}/preferences`, { class: 'cta2', style: 'height:50px' }, 'Edit my preferences'),
       isOrganiser && link(`/trips/${params.id}/basics`, { class: 'cta2', style: 'height:50px' }, 'Edit trip details'),
     ),
+    h('div', { class: 'sec' },
+      h('span', { class: 'eyebrow' }, 'Plan the trip'),
+      h('div', { class: 'chips' },
+        ...[['plan', 'Plan'], ['stays', 'Stays'], ['experiences', 'Experiences'], ['vote', 'Vote'], ['expenses', 'Expenses'], isOrganiser && ['picks', 'Destination picks']]
+          .filter(Boolean)
+          .map(([path, label]) => link(`/trips/${params.id}/${path}`, { class: 'chip' }, label))),
+    ),
     h('div', { class: 'grow' }),
     bottomNav('home'),
   );

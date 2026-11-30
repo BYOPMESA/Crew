@@ -172,16 +172,17 @@ describe('Up next: organiser', () => {
   test('everyone finished: an information row, not an action', async () => {
     const members = [person(ME.id, 'Saqeeb', 'organiser', true, true), person('b', 'Manas', 'member', true, true)];
     const { node } = await render({ members, trip: { ...FULL, expected_size: 2 }, invites: [inv('1', 'Manas', 'used')] });
-    assert.deepEqual(rowIds(node), ['crew-ready']);
+    assert.deepEqual(rowIds(node), ['crew-ready', 'stays'], 'with a destination and nothing else to do, the stay ideas are offered next');
     const r = row(node, 'crew-ready');
     assert.ok(r.classList.contains('info'));
     assert.equal(r.tagName, 'DIV', 'not a link');
-    assert.equal(node.querySelectorAll('.next.primary').length, 0);
+    assert.equal(node.querySelectorAll('.next.primary').length, 1);
+    assert.equal(row(node, 'stays').getAttribute('href'), `/trips/${ID}/stays`);
   });
 
-  test('a fully set-up lone organiser with no invitation data: caught-up row, no nagging', async () => {
+  test('a fully set-up lone organiser with no invitation data: no nagging, just the stay ideas', async () => {
     const { node } = await render({ invites: [{ ...inv('1', 'x', 'used') }], trip: { ...FULL, expected_size: 1 } });
-    assert.deepEqual(rowIds(node), ['all-caught-up']);
+    assert.deepEqual(rowIds(node), ['stays']);
   });
 
   test('more than five items are capped with an honest "N more" note', async () => {
@@ -199,7 +200,7 @@ describe('Up next: robustness', () => {
   test('invitations fail to load: the dashboard still renders and makes no claims about invites', async () => {
     const { node } = await render({ trip: { ...EMPTY, expected_size: 4, start_date: '2026-12-20', end_date: '2026-12-23', destination: 'Goa' }, invites: undefined, extra: { [`GET /api/trips/${ID}/invitations`]: { status: 500, body: { error: 'server_error' } } } });
     assert.ok(!rowIds(node).some((id) => id.startsWith('invite')));
-    assert.deepEqual(rowIds(node), ['all-caught-up']);
+    assert.deepEqual(rowIds(node), ['stays']);
     assert.ok(node.querySelector('.hero'));
   });
 
@@ -249,7 +250,7 @@ describe('Up next: plain member', () => {
     const waiting = await render({ isOrganiser: false, members: crew(person(ME.id, 'Saqeeb', 'member', true, true), person('c', 'Manas')) });
     assert.deepEqual(rowIds(waiting.node), ['waiting']);
     const ready = await render({ isOrganiser: false, members: crew(person(ME.id, 'Saqeeb', 'member', true, true)) });
-    assert.deepEqual(rowIds(ready.node), ['crew-ready']);
+    assert.deepEqual(rowIds(ready.node), ['crew-ready', 'stays']);
   });
 
   test('partial progress wording: only the budget missing', async () => {

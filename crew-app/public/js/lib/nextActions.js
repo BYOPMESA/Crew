@@ -82,6 +82,11 @@ export function nextActions({ tripId, trip, isOrganiser, meId, members, invites 
     add({ id: 'crew-ready', kind: 'info', icon: 'check', title: 'Everyone who has joined has finished their preferences' });
   }
 
+  // With a destination and nothing else asking for attention, the stay ideas are the natural next place to look (A15).
+  if (trip.destination && !items.some((i) => i.kind !== 'info')) {
+    add({ id: 'stays', icon: 'pin', title: 'Compare stays', detail: `Stay ideas for ${trip.destination}.`, href: `${base}/stays` });
+  }
+
   if (items.length === 0) {
     items.push({ id: 'all-caught-up', kind: 'info', icon: 'check', title: "You're all caught up", detail: 'Nothing needs your attention right now.' });
   }

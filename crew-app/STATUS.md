@@ -69,6 +69,28 @@ Deliberately NOT built, because there is no real data source and the PRD forbids
 - Email provider (#17) or defer email invites (#16).
 - Whether Confirm email stays on for the demo.
 
+## Planning features (built 30 Nov 2026, NOT yet applied to the hosted database, NOT yet clicked through in a real browser)
+
+Screens: `/trips/:id/where` (A07), `/picks` (A08), `/plan` (A10/A11/B07), `/stays` and `/stays/:id` (A15/A16),
+`/experiences` (A14), `/vote` (A17/B08), `/expenses` (A18) and `/settle` (A19/B10).
+Verified with: pure-logic tests (ranking order, plan builder, settle-up maths), route tests over HTTP against real
+Postgres running the real migrations (RLS, one-vote-per-member, rounding, organiser-only), and jsdom screen tests.
+
+| Piece | Needs a new migration? | Without it |
+|---|---|---|
+| Where to, Stays list (not shortlisting), Experiences list | no | works |
+| Picks | `20261130100000_crew_preferences` | still works, ranked from the signed-in person's own answers only |
+| Plan | `20261130100100_trip_plan_column` | plain "needs a database update" page |
+| Stays shortlist | `20261130100200_stays_shortlist` | list works, shortlisting disabled |
+| Vote (and experience votes) | `20261130100300_option_votes` | plain "needs a database update" page |
+| Expenses and settle up | `20261130100400_add_expense_function` (reuses the existing expenses tables) | add-expense answers 503 |
+
+Honesty rules kept: no prices, ratings, reviews or "match %" anywhere (none are real data). Destinations, things to do
+and stay IDEAS (an area plus a kind of stay, not real properties) come from fixed local lists in `server/data`.
+The mockups' prices, star ratings, "AI picks" and "Checked Google reviews" claims were deliberately NOT built.
+A destination with no local data is refused (422), never guessed. Budget bands used for ranking are rough editorial
+tiers, never shown as a price.
+
 ## Not started
 
-Plan generation, whole-plan voting, stays and experiences, expenses and settle up, email, deployment.
+Email, deployment polish, real price/stay/place data (#41), AI-written plans.

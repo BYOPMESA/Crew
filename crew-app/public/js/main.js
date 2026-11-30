@@ -11,6 +11,13 @@ import { preferencesScreen } from './screens/preferences.js';
 import { profileScreen } from './screens/profile.js';
 import { tripScreen } from './screens/trip.js';
 import { whereScreen } from './screens/where.js';
+import { picksScreen } from './screens/picks.js';
+import { planScreen } from './screens/plan.js';
+import { stayDetailScreen, staysScreen } from './screens/stays.js';
+import { voteScreen } from './screens/vote.js';
+import { expensesScreen } from './screens/expenses.js';
+import { settleScreen } from './screens/settle.js';
+import { experiencesScreen } from './screens/experiences.js';
 
 /** Wrap a screen so it only renders for a signed-in user; otherwise go to /login and come back after. */
 const protectedRoute = (screen) => async (ctx) => {
@@ -39,6 +46,14 @@ route('/trips/:id', protectedRoute(tripScreen));
 route('/trips/:id/preferences', protectedRoute(preferencesScreen));
 route('/trips/:id/basics', protectedRoute(basicsScreen));
 route('/trips/:id/where', protectedRoute(whereScreen));
+route('/trips/:id/picks', protectedRoute(picksScreen));
+route('/trips/:id/plan', protectedRoute(planScreen));
+route('/trips/:id/stays', protectedRoute(staysScreen));
+route('/trips/:id/stays/:stayId', protectedRoute(stayDetailScreen));
+route('/trips/:id/experiences', protectedRoute(experiencesScreen));
+route('/trips/:id/vote', protectedRoute(voteScreen));
+route('/trips/:id/expenses', protectedRoute(expensesScreen));
+route('/trips/:id/settle', protectedRoute(settleScreen));
 route('/trips/:id/invite', protectedRoute(inviteScreen));
 route('/trips/:id/welcome', protectedRoute(welcomeScreen));
 route('/trips/:id/waiting', protectedRoute(waitingScreen));
