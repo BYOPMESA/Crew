@@ -10,6 +10,7 @@ import { welcomeScreen } from './screens/welcome.js';
 import { preferencesScreen } from './screens/preferences.js';
 import { profileScreen } from './screens/profile.js';
 import { tripScreen } from './screens/trip.js';
+import { whereScreen } from './screens/where.js';
 
 /** Wrap a screen so it only renders for a signed-in user; otherwise go to /login and come back after. */
 const protectedRoute = (screen) => async (ctx) => {
@@ -37,6 +38,7 @@ route('/profile', protectedRoute(profileScreen));
 route('/trips/:id', protectedRoute(tripScreen));
 route('/trips/:id/preferences', protectedRoute(preferencesScreen));
 route('/trips/:id/basics', protectedRoute(basicsScreen));
+route('/trips/:id/where', protectedRoute(whereScreen));
 route('/trips/:id/invite', protectedRoute(inviteScreen));
 route('/trips/:id/welcome', protectedRoute(welcomeScreen));
 route('/trips/:id/waiting', protectedRoute(waitingScreen));
