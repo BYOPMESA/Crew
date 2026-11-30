@@ -67,7 +67,7 @@ export async function basicsScreen(me, { params }) {
               notes: notes.value.trim() || null,
             }),
           );
-          navigate(`/trips/${params.id}`);
+          navigate(`/trips/${params.id}/destination`);
         } catch (error) {
           err.show(error.message);
         }

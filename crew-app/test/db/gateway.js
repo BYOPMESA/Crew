@@ -16,7 +16,10 @@ function client(db, userId, calls) {
     const named = keys.map((k, i) => `${k} => $${i + 1}`).join(', ');
     try {
       const { rows } = await act.run(wrapJson(`select * from public.${fn}(${named})`), keys.map((k) => args[k]));
-      return { data: rows[0].j, error: null };
+      const j = rows[0].j;
+      // PostgREST returns a scalar-returning function's value itself, not a row wrapper.
+      const scalar = j.length === 1 && Object.keys(j[0]).length === 1 && Object.keys(j[0])[0] === fn;
+      return { data: scalar ? j[0][fn] : j, error: null };
     } catch (e) {
       return asError(e);
     }
@@ -27,6 +30,7 @@ function client(db, userId, calls) {
     const q = { cols: '*', where: [], params: [], order: '', mode: 'many' };
     const b = {
       select(cols = '*') { q.cols = cols; return b; },
+      update(values) { q.update = values; q.mode = 'many'; return b; },
       eq(k, v) { q.params.push(v); q.where.push(`${k} = $${q.params.length}`); return b; },
       neq(k, v) { q.params.push(v); q.where.push(`${k} <> $${q.params.length}`); return b; },
       order(k, { ascending = true } = {}) { q.order = ` order by ${k} ${ascending ? 'asc' : 'desc'}`; return b; },
@@ -38,6 +42,13 @@ function client(db, userId, calls) {
           calls?.push({ kind: 'from', table, as: userId ? 'user' : 'anon' });
           try {
             const where = q.where.length ? ` where ${q.where.join(' and ')}` : '';
+            if (q.update) {
+              const keys = Object.keys(q.update);
+              const sets = keys.map((k, i) => `${k} = $${q.params.length + i + 1}`).join(', ');
+              const sql = `with r as (update public.${table} set ${sets}${where} returning ${q.cols}) select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) as j from r`;
+              const { rows } = await act.run(sql, [...q.params, ...keys.map((k) => q.update[k])]);
+              return { data: rows[0].j, error: null };
+            }
             const { rows } = await act.run(wrapJson(`select ${q.cols} from public.${table}${where}${q.order}`), q.params);
             const data = rows[0].j;
             if (q.mode === 'single') return data.length === 1 ? { data: data[0], error: null } : { data: null, error: { code: 'PGRST116', message: 'no rows' } };
