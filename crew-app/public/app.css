@@ -69,21 +69,21 @@ input[type="range"].range { -webkit-appearance: none; appearance: none; width: 1
 .strip.plain { background: var(--grad); display: grid; place-items: center; color: rgba(255, 255, 255, .85); }
 .nav { margin-top: auto; position: sticky; bottom: max(8px, env(safe-area-inset-bottom)); }
 .nav a { text-decoration: none; }
-/* bottom bar tabs: icon with a visible label, spread evenly (2 tabs outside a trip, 4 inside one) */
+/* bottom bar tabs: icon with a visible label, spread evenly (2 tabs outside a trip, 3 inside one) */
 .nav { height: 66px; }
 .nav a { width: auto; flex: 1; max-width: 96px; height: 54px; align-content: center; gap: 3px; }
 .nav a .lbl { font-size: 11.5px; font-weight: 700; line-height: 1; white-space: nowrap; text-transform: none; letter-spacing: 0; }
 .nav a.on .lbl { color: var(--teal-deep, #008F84); }
-/* "Where am I": a big, hard-to-miss money-left card */
-.mehero { background: var(--grad); color: #fff; padding: 20px 18px; box-shadow: var(--sh-cta); }
-.mehero.low { background: linear-gradient(135deg, #F5B800, #E08A00); }
-.mehero.over { background: linear-gradient(135deg, #F87171, #DC2626); }
-.mehero .melabel { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; opacity: .92; }
-.mehero .meamount { font-family: var(--serif); font-size: 52px; font-weight: 700; line-height: 1.1; margin-top: 4px; }
-.mehero .mesub { font-size: 14px; opacity: .92; margin-top: 2px; }
-.mehero .metrack { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .3); margin-top: 16px; overflow: hidden; }
-.mehero .metrack i { display: block; height: 100%; background: #fff; border-radius: 5px; }
-.mehero .menote { font-size: 13.5px; margin-top: 10px; font-weight: 600; }
+/* "Your budget" card on the Expenses screen: a big, hard-to-miss money-left card */
+.bcard { background: var(--grad); color: #fff; padding: 20px 18px; box-shadow: var(--sh-cta); }
+.bcard.low { background: linear-gradient(135deg, #F5B800, #E08A00); }
+.bcard.over { background: linear-gradient(135deg, #F87171, #DC2626); }
+.bcard .blabel { font-size: 13px; font-weight: 700; letter-spacing: 1.4px; text-transform: uppercase; opacity: .92; }
+.bcard .bamount { font-family: var(--serif); font-size: 52px; font-weight: 700; line-height: 1.1; margin-top: 4px; }
+.bcard .bsub { font-size: 14px; opacity: .92; margin-top: 2px; }
+.bcard .btrack { height: 10px; border-radius: 5px; background: rgba(255, 255, 255, .3); margin-top: 16px; overflow: hidden; }
+.bcard .btrack i { display: block; height: 100%; background: #fff; border-radius: 5px; }
+.bcard .bnote { font-size: 13.5px; margin-top: 10px; font-weight: 600; }
 
 /* larger, easier-to-tap options everywhere (the mockup's 10.5px chips are too small to read on a phone) */
 .chip { font-size: 13.5px; padding: 10px 16px; }

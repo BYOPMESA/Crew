@@ -16,7 +16,6 @@ import { stayDetailScreen, staysScreen } from './screens/stays.js';
 import { voteScreen } from './screens/vote.js';
 import { expensesScreen } from './screens/expenses.js';
 import { settleScreen } from './screens/settle.js';
-import { meScreen } from './screens/me.js';
 import { experiencesScreen } from './screens/experiences.js';
 
 /** Wrap a screen so it only renders for a signed-in user; otherwise go to /login and come back after. */
@@ -54,7 +53,6 @@ route('/trips/:id/experiences', protectedRoute(experiencesScreen));
 route('/trips/:id/vote', protectedRoute(voteScreen));
 route('/trips/:id/expenses', protectedRoute(expensesScreen));
 route('/trips/:id/settle', protectedRoute(settleScreen));
-route('/trips/:id/me', protectedRoute(meScreen));
 route('/trips/:id/invite', protectedRoute(inviteScreen));
 route('/trips/:id/welcome', protectedRoute(welcomeScreen));
 route('/trips/:id/waiting', protectedRoute(waitingScreen));

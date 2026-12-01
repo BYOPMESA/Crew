@@ -1,7 +1,7 @@
 import { api } from '../lib/api.js';
 import { h } from '../lib/dom.js';
 import { firstName } from '../lib/format.js';
-import { head, money } from '../lib/trip-ui.js';
+import { budgetCard, head, money } from '../lib/trip-ui.js';
 import { bottomNav, busy, errorBox, link, screen } from '../lib/ui.js';
 
 const CATEGORIES = ['Stay', 'Food', 'Travel', 'Activities', 'Other'];
@@ -10,13 +10,15 @@ const CATEGORIES = ['Stay', 'Food', 'Travel', 'Activities', 'Other'];
 export async function expensesScreen(me, { params }) {
   document.title = 'Expenses · crew.com';
   const id = params.id;
-  let data = await api('GET', `/trips/${id}/expenses`);
+  // The budget card is a bonus: if it cannot be loaded, the expenses still show.
+  const loadBudget = () => api('GET', `/trips/${id}/my-budget`).catch(() => null);
+  let [data, budget] = await Promise.all([api('GET', `/trips/${id}/expenses`), loadBudget()]);
   let filter = 'All';
   let sheetOpen = false;
   const root = h('div', { class: 'sec', style: 'gap:12px;flex:1' });
 
   async function reload() {
-    data = await api('GET', `/trips/${id}/expenses`);
+    [data, budget] = await Promise.all([api('GET', `/trips/${id}/expenses`), loadBudget()]); // adding an expense changes what is left
     paint();
   }
 
@@ -68,6 +70,7 @@ export async function expensesScreen(me, { params }) {
     const shown = data.expenses.filter((e) => filter === 'All' || e.category === filter);
     const biggest = Math.max(1, ...data.by_category.map((c) => c.amount_minor));
     root.replaceChildren(...[
+      budget && budgetCard(budget, id),
       h('div', { class: 'stats' },
         h('div', { class: 'm' }, h('b', {}, money(data.total_minor)), ' ', h('span', {}, 'Trip total')),
         h('div', { class: 'm' }, h('b', {}, money(data.my_share_minor)), ' ', h('span', {}, 'Your share'))),

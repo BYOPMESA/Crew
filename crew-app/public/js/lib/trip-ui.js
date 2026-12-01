@@ -23,6 +23,31 @@ export const needsUpdateScreen = (tripId, what) =>
     link(`/trips/${tripId}`, { class: 'cta' }, 'Back to the trip'),
   );
 
+/**
+ * "Your budget" card for the Expenses screen: how much of MY budget is left on this trip (my private budget minus my share of
+ * what the crew has spent). Only about the signed-in person. `d` is the answer of GET /trips/:id/my-budget.
+ */
+export function budgetCard(d, tripId) {
+  if (d.budget_minor == null) {
+    return h('div', { class: 'card sec' },
+      h('b', {}, "You haven't set a budget yet"),
+      h('p', { class: 'small', style: 'margin:0;font-size:13px' }, 'Add one and this card will show how much of it you have left on this trip.'),
+      link(`/trips/${tripId}/preferences`, { class: 'cta', style: 'height:46px' }, 'Set my budget'));
+  }
+  const pct = Math.min(100, Math.round((d.spent_minor / d.budget_minor) * 100));
+  const low = !d.over_budget && d.left_minor <= d.budget_minor * 0.2;
+  return h('div', { class: `card bcard${d.over_budget ? ' over' : low ? ' low' : ''}`, 'aria-label': 'Your budget' },
+    h('div', { class: 'blabel' }, d.over_budget ? 'Over your budget by' : 'Left in your budget'),
+    h('div', { class: 'bamount', role: 'status' }, money(Math.abs(d.left_minor))),
+    h('div', { class: 'bsub' }, `of your ${money(d.budget_minor)} budget · private to you`),
+    h('div', { class: 'btrack', role: 'progressbar', 'aria-label': 'Share of your budget spent', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct) }, h('i', { style: `width:${pct}%` })),
+    h('div', { class: 'bnote' }, d.over_budget
+      ? `Your share of costs is ${money(d.spent_minor)}, which is ${money(d.spent_minor - d.budget_minor)} more than your budget.`
+      : low ? 'Running low: less than a fifth of your budget is left.'
+      : d.expense_count === 0 ? 'Nothing spent yet, so your whole budget is still available.'
+      : `${pct}% of your budget is spent (your share of costs is ${money(d.spent_minor)}).`));
+}
+
 /** Run an API call; a 503 "needs update" becomes `{ unavailable: true }` instead of an error page. */
 export async function guarded(fn) {
   try {
