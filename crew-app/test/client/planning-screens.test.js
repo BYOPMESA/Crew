@@ -7,6 +7,7 @@ import { clearMe } from '../../public/js/lib/api.js';
 import { start } from '../../public/js/lib/router.js';
 import { experiencesScreen } from '../../public/js/screens/experiences.js';
 import { expensesScreen } from '../../public/js/screens/expenses.js';
+import { meScreen } from '../../public/js/screens/me.js';
 import { planScreen } from '../../public/js/screens/plan.js';
 import { settleScreen } from '../../public/js/screens/settle.js';
 import { stayDetailScreen, staysScreen } from '../../public/js/screens/stays.js';
@@ -429,7 +430,7 @@ describe('bottom bar: Expenses tab (as in the a18/a19/b09/b10 mockups)', () => {
     for (const screenFn of [expensesScreen, settleScreen]) {
       const node = mount(await screenFn(ME, params));
       const tabs = [...node.querySelectorAll('nav[aria-label="Main"] a')].map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]);
-      assert.deepEqual(tabs, [['Home', '/'], ['Expenses', `/trips/${ID}/expenses`], ['Profile', '/profile']]);
+      assert.deepEqual(tabs, [['Home', '/'], ['Where am I', `/trips/${ID}/me`], ['Expenses', `/trips/${ID}/expenses`], ['Profile', '/profile']]);
       assert.equal(node.querySelector('nav a[aria-current="page"]').getAttribute('aria-label'), 'Expenses');
     }
   });
@@ -445,7 +446,7 @@ describe('bottom bar on every step inside a trip', () => {
     for (const step of steps) {
       resetDom(`/trips/${ID}/${step}`);
       const node = mount(screen(h('h1', {}, 'A step')));
-      assert.deepEqual(tabs(node), ['Home', 'Expenses', 'Profile'], step);
+      assert.deepEqual(tabs(node), ['Home', 'Where am I', 'Expenses', 'Profile'], step);
       assert.equal(node.querySelector('nav a[aria-label="Expenses"]').getAttribute('href'), `/trips/${ID}/expenses`, step);
       assert.equal(node.querySelectorAll('nav').length, 1, `${step}: exactly one bar`);
     }
@@ -465,9 +466,69 @@ describe('bottom bar on every step inside a trip', () => {
   test('real screens: Plan, Vote and Stays carry the bar with the Expenses tab', async () => {
     resetDom(`/trips/${ID}/plan`);
     mockApi({ [`GET ${T('/plan')}`]: { plan: null, is_organiser: false, destination: 'Goa', start_date: '2026-12-20', end_date: '2026-12-22' } });
-    assert.deepEqual(tabs(mount(await planScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
+    assert.deepEqual(tabs(mount(await planScreen(ME, params))), ['Home', 'Where am I', 'Expenses', 'Profile']);
     resetDom(`/trips/${ID}/stays`);
     mockApi({ [`GET ${T('/stays')}`]: { destination: 'Atlantis', supported: false, stays: [], shortlist: { mine: [], counts: {} }, shortlist_ready: true } });
-    assert.deepEqual(tabs(mount(await staysScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
+    assert.deepEqual(tabs(mount(await staysScreen(ME, params))), ['Home', 'Where am I', 'Expenses', 'Profile']);
+  });
+});
+
+describe('Where am I (how much of my budget is left)', () => {
+  const data = (over = {}) => ({ trip_name: 'Goa gang', destination: 'Goa', budget_minor: 800_000, spent_minor: 250_000, left_minor: 550_000, over_budget: false, paid_by_me_minor: 400_000, expense_count: 2,
+    by_category: [{ category: 'Stay', amount_minor: 200_000 }, { category: 'Food', amount_minor: 50_000 }],
+    expenses: [{ id: 'e1', description: 'Villa advance', category: 'Stay', my_share_minor: 200_000, paid_by_me: true, created_at: '2026-12-01T00:00:00Z' }, { id: 'e2', description: 'Dinner', category: 'Food', my_share_minor: 50_000, paid_by_me: false, created_at: '2026-12-02T00:00:00Z' }], ...over });
+
+  test('shows the money left in big type, the budget, my share, what I paid upfront, the breakdown and my share of each expense', async () => {
+    resetDom(`/trips/${ID}/me`);
+    mockApi({ [`GET ${T('/my-budget')}`]: data() });
+    const node = mount(await meScreen(ME, params));
+    assert.match(text(node.querySelector('h1')), /Where am I\?/);
+    assert.match(text(node.querySelector('.meamount')), /^₹5,500$/);
+    assert.match(text(node), /Left to spend/);
+    assert.match(text(node), /of your ₹8,000 budget/);
+    assert.match(text(node.querySelector('.stats')), /₹8,000.*Your budget.*₹2,500.*Your share so far.*₹4,000.*You paid upfront/);
+    assert.equal(node.querySelector('[role="progressbar"]').getAttribute('aria-valuenow'), '31');
+    assert.match(text(node), /Where your money went/);
+    assert.match(text(node), /Villa advance.*Stay · you paid.*₹2,000/);
+    assert.match(text(node), /Only you can see this/);
+    assert.ok(!node.querySelector('.mehero').classList.contains('over') && !node.querySelector('.mehero').classList.contains('low'));
+  });
+
+  test('the Where am I tab is in the bottom bar and marked as the current page on this screen', async () => {
+    resetDom(`/trips/${ID}/me`);
+    mockApi({ [`GET ${T('/my-budget')}`]: data() });
+    const node = mount(await meScreen(ME, params));
+    assert.equal(node.querySelector('nav a[aria-current="page"]').getAttribute('aria-label'), 'Where am I');
+    assert.deepEqual([...node.querySelectorAll('nav .lbl')].map((x) => x.textContent), ['Home', 'Where am I', 'Expenses', 'Profile'], 'every tab has a visible label');
+  });
+
+  test('running low (under a fifth left) warns, and over budget says by how much, exactly', async () => {
+    resetDom(`/trips/${ID}/me`);
+    mockApi({ [`GET ${T('/my-budget')}`]: data({ spent_minor: 700_000, left_minor: 100_000 }) });
+    let node = mount(await meScreen(ME, params));
+    assert.ok(node.querySelector('.mehero').classList.contains('low'));
+    assert.match(text(node), /Running low/);
+
+    mockApi({ [`GET ${T('/my-budget')}`]: data({ spent_minor: 803_333, left_minor: -3_333, over_budget: true }) });
+    node = mount(await meScreen(ME, params));
+    assert.ok(node.querySelector('.mehero').classList.contains('over'));
+    assert.match(text(node), /Over budget by/);
+    assert.match(text(node.querySelector('.meamount')), /^₹33\.33$/, 'a paisa-exact overspend');
+    assert.match(text(node), /You have spent ₹8,033\.33, which is ₹33\.33 more than your budget/);
+  });
+
+  test('no budget saved: asks to set one (a link to preferences) and invents no amount; nothing spent: says the whole budget is available', async () => {
+    resetDom(`/trips/${ID}/me`);
+    mockApi({ [`GET ${T('/my-budget')}`]: data({ budget_minor: null, left_minor: null }) });
+    let node = mount(await meScreen(ME, params));
+    assert.match(text(node), /haven't set a budget yet/);
+    assert.equal(node.querySelector(`a[href="/trips/${ID}/preferences"]`).textContent, 'Set my budget');
+    assert.equal(node.querySelector('.meamount'), null);
+
+    mockApi({ [`GET ${T('/my-budget')}`]: data({ spent_minor: 0, left_minor: 800_000, expense_count: 0, by_category: [], expenses: [], paid_by_me_minor: 0 }) });
+    node = mount(await meScreen(ME, params));
+    assert.match(text(node.querySelector('.meamount')), /^₹8,000$/);
+    assert.match(text(node), /Nothing spent yet, so your whole budget is still available/);
+    assert.ok(!text(node).includes('Where your money went'));
   });
 });

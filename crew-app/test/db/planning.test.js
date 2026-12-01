@@ -379,3 +379,63 @@ describe('older databases are reported plainly, not crashed', () => {
     }
   });
 });
+
+describe('where am I: GET /my-budget (my own budget minus my share of the costs)', () => {
+  let t2;
+  const as = (who, path = '/my-budget') => srv.request('GET', `/api/trips/${t2}${path}`, { headers: who ? { cookie: `crew_at=${who}` } : {} });
+  const post = (who, path, body) => srv.request('POST', `/api/trips/${t2}${path}`, { headers: { cookie: `crew_at=${who}` }, body });
+
+  before(async () => {
+    t2 = (await actAs(db, org.id).rows(`insert into public.trips (organiser_id, name, destination, start_date, end_date, expected_size) values ($1, 'Budget trip', 'Goa', '2026-12-20', '2026-12-23', 3) returning id`, [org.id]))[0].id;
+    for (const m of [ann, ben]) await rows(`insert into public.trip_members (trip_id, user_id, role) values ($1, $2, 'member')`, [t2, m.id]);
+    await rows(`insert into public.member_budgets (trip_id, user_id, amount_minor) values ($1, $2, 900000), ($1, $3, 800000)`, [t2, org.id, ann.id]); // Ben sets none
+    assert.equal((await post('org', '/expenses', { description: 'Villa advance', amount_rupees: 24000, category: 'Stay' })).status, 201);
+    assert.equal((await post('org', '/expenses', { description: 'Dinner', amount_rupees: 100, category: 'Food' })).status, 201); // 3334 / 3333 / 3333 paise
+  });
+
+  test('exact paise: budget minus my share, an overspend of one third of a rupee is reported as such', async () => {
+    const r = await (await as('ann')).json();
+    assert.equal(r.budget_minor, 800_000);
+    assert.equal(r.spent_minor, 800_000 + 3_333);
+    assert.equal(r.left_minor, -3_333);
+    assert.equal(r.over_budget, true);
+    assert.equal(r.paid_by_me_minor, 0);
+    assert.deepEqual(r.by_category, [{ category: 'Stay', amount_minor: 800_000 }, { category: 'Food', amount_minor: 3_333 }]);
+    assert.equal(r.expense_count, 2);
+  });
+
+  test('the organiser sees their own numbers, including what they paid upfront (not what others owe)', async () => {
+    const r = await (await as('org')).json();
+    assert.equal(r.budget_minor, 900_000);
+    assert.equal(r.spent_minor, 800_000 + 3_334);
+    assert.equal(r.left_minor, 900_000 - 803_334);
+    assert.equal(r.over_budget, false);
+    assert.equal(r.paid_by_me_minor, 2_400_000 + 10_000);
+  });
+
+  test('no budget saved: left is null (never a made-up number), spending is still reported', async () => {
+    const r = await (await as('ben')).json();
+    assert.equal(r.budget_minor, null);
+    assert.equal(r.left_minor, null);
+    assert.equal(r.over_budget, false);
+    assert.equal(r.spent_minor, 803_333);
+  });
+
+  test('private: a member never sees anyone else\'s budget, share or id in the response', async () => {
+    const text = JSON.stringify(await (await as('ann')).json());
+    assert.ok(!text.includes('900000') && !text.includes('2410000'), "Maya's budget and payments are not in Ann's answer");
+    assert.ok(!text.includes(org.id) && !text.includes(ben.id), 'no other person ids');
+  });
+
+  test('only people on the trip: a stranger gets 404, signed-out gets 401', async () => {
+    assert.equal((await as('stranger')).status, 404);
+    assert.equal((await as(null)).status, 401);
+  });
+
+  test('an expense I am not part of does not count towards me', async () => {
+    assert.equal((await post('org', '/expenses', { description: 'Org and Ben only', amount_rupees: 50, category: 'Other', participant_ids: [org.id, ben.id] })).status, 201);
+    const r = await (await as('ann')).json();
+    assert.equal(r.spent_minor, 803_333, 'Ann is not in that split');
+    assert.equal(r.expense_count, 2);
+  });
+});
