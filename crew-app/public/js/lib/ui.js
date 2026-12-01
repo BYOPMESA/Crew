@@ -38,7 +38,14 @@ export const logo = () =>
   );
 
 // id + tabindex make this the target of the "Skip to content" link.
-export const screen = (...children) => h('main', { class: 'screen', id: 'main', tabindex: '-1' }, ...children);
+// Every screen inside a trip (/trips/:id/...) gets the bottom bar, including the trip's Expenses tab, unless the screen
+// already draws its own. Login, sign up, the invite landing and the home list are not inside a trip, so they are unchanged.
+export const screen = (...children) => {
+  const trip = typeof location !== 'undefined' && location.pathname.match(/^\/trips\/([^/]+)(?:\/|$)/);
+  const hasNav = children.flat(Infinity).some((c) => c?.classList?.contains?.('nav'));
+  const here = trip && /\/(expenses|settle)\/?$/.test(location.pathname) ? 'expenses' : null;
+  return h('main', { class: 'screen', id: 'main', tabindex: '-1' }, ...children, trip && !hasNav ? bottomNav(here, trip[1]) : null);
+};
 
 export const link = (href, attrs, ...children) => h('a', { href, 'data-link': '', ...attrs }, ...children);
 

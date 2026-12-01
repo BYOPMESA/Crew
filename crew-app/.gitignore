@@ -11,5 +11,10 @@ node_modules/
 # Local tooling config
 .claude/
 
+# Launch-video tooling and output (the brag skill, its frames and renders): not part of the app
+.agents/
+skills-lock.json
+brag-output/
+
 # Throwaway copy of the mockup source used while porting screens (the originals live in /tripcrew)
 reference/

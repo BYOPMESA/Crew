@@ -434,3 +434,40 @@ describe('bottom bar: Expenses tab (as in the a18/a19/b09/b10 mockups)', () => {
     }
   });
 });
+
+describe('bottom bar on every step inside a trip', () => {
+  const steps = ['preferences', 'basics', 'where', 'picks', 'invite', 'plan', 'stays', 'stays/goa-stay-0', 'experiences', 'vote', 'welcome', 'waiting', 'expenses', 'settle'];
+  const tabs = (node) => [...node.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.getAttribute('aria-label'));
+
+  test('every trip step has Home, Expenses and Profile, and Expenses links to this trip', async () => {
+    const { screen } = await import('../../public/js/lib/ui.js');
+    const { h } = await import('../../public/js/lib/dom.js');
+    for (const step of steps) {
+      resetDom(`/trips/${ID}/${step}`);
+      const node = mount(screen(h('h1', {}, 'A step')));
+      assert.deepEqual(tabs(node), ['Home', 'Expenses', 'Profile'], step);
+      assert.equal(node.querySelector('nav a[aria-label="Expenses"]').getAttribute('href'), `/trips/${ID}/expenses`, step);
+      assert.equal(node.querySelectorAll('nav').length, 1, `${step}: exactly one bar`);
+    }
+  });
+
+  test('the trip dashboard keeps its single bar, and screens outside a trip are unchanged', async () => {
+    const { screen, bottomNav } = await import('../../public/js/lib/ui.js');
+    const { h } = await import('../../public/js/lib/dom.js');
+    resetDom(`/trips/${ID}`);
+    assert.equal(mount(screen(h('h1', {}, 'Dash'), bottomNav('home', ID))).querySelectorAll('nav').length, 1, 'no second bar');
+    for (const outside of ['/login', '/signup', `/join/AbCdEfGhIjKlMnOpQrStUvWxYz012345`, '/profile']) {
+      resetDom(outside);
+      assert.equal(mount(screen(h('h1', {}, 'Out'))).querySelectorAll('nav').length, 0, outside);
+    }
+  });
+
+  test('real screens: Plan, Vote and Stays carry the bar with the Expenses tab', async () => {
+    resetDom(`/trips/${ID}/plan`);
+    mockApi({ [`GET ${T('/plan')}`]: { plan: null, is_organiser: false, destination: 'Goa', start_date: '2026-12-20', end_date: '2026-12-22' } });
+    assert.deepEqual(tabs(mount(await planScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
+    resetDom(`/trips/${ID}/stays`);
+    mockApi({ [`GET ${T('/stays')}`]: { destination: 'Atlantis', supported: false, stays: [], shortlist: { mine: [], counts: {} }, shortlist_ready: true } });
+    assert.deepEqual(tabs(mount(await staysScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
+  });
+});

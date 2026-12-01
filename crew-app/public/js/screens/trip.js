@@ -134,7 +134,7 @@ export async function tripScreen(me, { params }) {
     ),
     h('div', { class: 'sec' },
       h('span', { class: 'eyebrow' }, 'Plan the trip'),
-      h('div', { class: 'chips' },
+      h('div', { class: 'chips tools' },
         ...[['plan', 'Plan'], ['stays', 'Stays'], ['experiences', 'Experiences'], ['vote', 'Vote'], ['expenses', 'Expenses'], isOrganiser && ['picks', 'Destination picks']]
           .filter(Boolean)
           .map(([path, label]) => link(`/trips/${params.id}/${path}`, { class: 'chip' }, label))),
