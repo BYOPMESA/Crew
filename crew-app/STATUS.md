@@ -75,7 +75,7 @@ Hosted check after applying: 20 tables, all with RLS on (46 policies); `trips.pl
 callable by signed-in users only (not anon/public) with an empty search_path; no anon grants on the new tables; trips,
 invitations and users counts unchanged. The local migration files carry the versions Supabase recorded.
 
-Screens: `/trips/:id/where` (A07), `/picks` (A08), `/plan` (A10/A11/B07), `/stays` and `/stays/:id` (A15/A16),
+Screens: `/trips/:id/where` (A07) and `/picks` (A08) from the merged destination work (PR #49), `/plan` (A10/A11/B07), `/stays` and `/stays/:id` (A15/A16),
 `/experiences` (A14), `/vote` (A17/B08), `/expenses` (A18) and `/settle` (A19/B10).
 Verified with: pure-logic tests (ranking order, plan builder, settle-up maths), route tests over HTTP against real
 Postgres running the real migrations (RLS, one-vote-per-member, rounding, organiser-only), and jsdom screen tests.
@@ -85,17 +85,29 @@ The table below is what each piece needs, and what a project WITHOUT the migrati
 | Piece | Needs a new migration? | Without it |
 |---|---|---|
 | Where to, Stays list (not shortlisting), Experiences list | no | works |
-| Picks | `20261130100000_crew_preferences` | still works, ranked from the signed-in person's own answers only |
+| Where to + Picks (PR #49) | `20261130173315_destination_ranking` (applied 30 Nov 2026) | works: ranked from the organiser's own interests only, and says so |
+| Plan generation (uses crew-wide interest counts) | `crew_preferences` (applied) | falls back to the organiser's own answers |
 | Plan | `20261130100100_trip_plan_column` | plain "needs a database update" page |
 | Stays shortlist | `20261130100200_stays_shortlist` | list works, shortlisting disabled |
 | Vote (and experience votes) | `20261130100300_option_votes` | plain "needs a database update" page |
 | Expenses and settle up | `20261130100400_add_expense_function` (reuses the existing expenses tables) | add-expense answers 503 |
 
+One Where-to flow: basics, then `/trips/:id/where` (search, sourced catalogue, or type any place), which saves through
+PATCH `/api/trips/:id`, then the dashboard; `/picks` is reachable from it. The catalogue (`server/data/destinations.js`,
+10 places from Wikivoyage with official links and licensed photos) is the ONLY destination list. The ranking endpoint
+returns place ids and ranks only (never other members' interests or budgets). `server/data/activities.js` and `stays.js`
+are not destination lists: they hold content for a place, found by its lower-cased name. All 10 catalogue places have
+plan and stay content (a freely typed place with none answers "no data yet" instead of guessing). Picks rank on interests
+only: the sourced catalogue has no vibe or budget data, so those are not used (and none is invented).
+The destination_ranking migration (PR #49) was applied to the hosted project on 30 Nov 2026 with two extra hardening lines
+(no anon access to destination_coverage, no write rights for signed-in users). Checked on the hosted project: 21 tables all
+with RLS; the function refuses a non-organiser and anonymous callers, and returns only place ids and ranks to the organiser.
+The local file carries the version Supabase recorded.
+
 Honesty rules kept: no prices, ratings, reviews or "match %" anywhere (none are real data). Destinations, things to do
-and stay IDEAS (an area plus a kind of stay, not real properties) come from fixed local lists in `server/data`.
+and stay IDEAS (an area plus a kind of stay, not real properties) come from fixed local content in `server/data`.
 The mockups' prices, star ratings, "AI picks" and "Checked Google reviews" claims were deliberately NOT built.
-A destination with no local data is refused (422), never guessed. Budget bands used for ranking are rough editorial
-tiers, never shown as a price.
+A destination with no local data is refused (422), never guessed.
 
 ## Not started
 

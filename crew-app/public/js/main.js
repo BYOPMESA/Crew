@@ -10,8 +10,7 @@ import { welcomeScreen } from './screens/welcome.js';
 import { preferencesScreen } from './screens/preferences.js';
 import { profileScreen } from './screens/profile.js';
 import { tripScreen } from './screens/trip.js';
-import { whereScreen } from './screens/where.js';
-import { picksScreen } from './screens/picks.js';
+import { destinationScreen, picksScreen } from './screens/destination.js';
 import { planScreen } from './screens/plan.js';
 import { stayDetailScreen, staysScreen } from './screens/stays.js';
 import { voteScreen } from './screens/vote.js';
@@ -45,7 +44,7 @@ route('/profile', protectedRoute(profileScreen));
 route('/trips/:id', protectedRoute(tripScreen));
 route('/trips/:id/preferences', protectedRoute(preferencesScreen));
 route('/trips/:id/basics', protectedRoute(basicsScreen));
-route('/trips/:id/where', protectedRoute(whereScreen));
+route('/trips/:id/where', protectedRoute(destinationScreen)); // A07: the one Where-to entry; picks (A08) is reachable from it
 route('/trips/:id/picks', protectedRoute(picksScreen));
 route('/trips/:id/plan', protectedRoute(planScreen));
 route('/trips/:id/stays', protectedRoute(staysScreen));

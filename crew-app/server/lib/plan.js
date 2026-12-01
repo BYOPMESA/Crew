@@ -1,5 +1,4 @@
-import { BLOCKS, activitiesFor } from '../data/activities.js';
-import { destinationByName } from '../data/destinations.js';
+import { BLOCKS, activitiesFor, placeKey } from '../data/activities.js';
 
 export class PlanError extends Error {
   constructor(code, message, status = 422) {
@@ -25,13 +24,13 @@ export function crewVibe(vibes = {}) {
  * Each time block offers a few options (flexible plan); the organiser picks which ones the crew goes with.
  */
 export function buildPlan({ destination, startDate, endDate, vibes = {}, interests = {}, submitted = 0, now = () => new Date() }) {
-  const dest = destinationByName(destination);
   if (!destination?.trim()) throw new PlanError('destination_needed', 'Choose a destination first.');
   if (!startDate || !endDate) throw new PlanError('dates_needed', 'Set the trip dates first.');
-  const pool = dest ? activitiesFor(dest.id) : [];
-  if (!dest || pool.length === 0) {
-    throw new PlanError('no_local_data', `We do not have suggestions for ${destination.trim()} yet, so we will not make one up. Try one of the listed destinations.`);
+  const pool = activitiesFor(placeKey(destination));
+  if (pool.length === 0) {
+    throw new PlanError('no_local_data', `We do not have suggestions for ${destination.trim()} yet, so we will not make one up. Try a different destination.`);
   }
+  const name = destination.trim().replace(/\b[a-z]/g, (c) => c.toUpperCase());
 
   const nights = Math.round((utc(endDate) - utc(startDate)) / DAY_MS);
   const dayCount = Math.min(7, Math.max(1, nights));
@@ -63,7 +62,7 @@ export function buildPlan({ destination, startDate, endDate, vibes = {}, interes
     matched.length ? `Includes ${matched.slice(0, 3).join(', ')} picks from the crew.` : 'No interests are saved yet, so these are general suggestions.',
     `${vibe[0].toUpperCase()}${vibe.slice(1)} pace: ${perBlock} options in each time block.`,
   ];
-  return { version: 1, generated_at: now().toISOString(), destination: dest.name, vibe, days, selected: {}, why, basis: { submitted } };
+  return { version: 1, generated_at: now().toISOString(), destination: name, vibe, days, selected: {}, why, basis: { submitted } };
 }
 
 /** Return a copy of the plan with `optionId` chosen for that day and block (null clears it). */

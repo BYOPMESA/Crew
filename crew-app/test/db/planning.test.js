@@ -1,4 +1,4 @@
-// Picks, plan, stays, votes, expenses and settle-up through HTTP against REAL Postgres running the real migrations
+// Plan, stays, votes, expenses and settle-up through HTTP against REAL Postgres running the real migrations
 // (including the five new ones). RLS, grants and the SQL functions are real; only Supabase Auth is simulated.
 import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
@@ -39,31 +39,18 @@ const setPrefs = (who, interests, vibe, budgetRupees) =>
         on conflict (trip_id, user_id) do update set interests = excluded.interests, vibe = excluded.vibe`, [trip, who.id, interests, vibe]).then(() =>
     budgetRupees && rows(`insert into public.member_budgets (trip_id, user_id, amount_minor) values ($1, $2, $3) on conflict (trip_id, user_id) do update set amount_minor = excluded.amount_minor`, [trip, who.id, budgetRupees * 100]));
 
-describe('picks (A08)', () => {
-  test('a member of a trip with no saved preferences gets list-order picks and an honest reason', async () => {
-    const r = await call('GET', '/picks', 'org');
-    assert.equal(r.status, 200);
-    assert.equal(r.body.picks.length, 5);
-    assert.ok(r.body.picks.every((p) => p.why === 'A popular place to start.'));
-    assert.equal(r.body.is_organiser, true);
-    assert.equal(r.body.current, 'Goa');
-  });
-
-  test('ranked from the crew aggregate: beaches/nightlife/packed crew puts Goa first; counts only, never whose answers', async () => {
+describe('crew_preferences (used by plan generation)', () => {
+  before(async () => {
     await setPrefs(org, ['Beaches', 'Nightlife'], 'packed', 9000);
     await setPrefs(ann, ['Beaches', 'Water sports'], 'packed', 8000);
-    const r = await call('GET', '/picks', 'ben'); // Ben has saved nothing, but may see the crew's aggregate
-    assert.equal(r.status, 200);
-    assert.equal(r.body.picks[0].id, 'goa');
-    assert.equal(r.body.basis.submitted, 2);
-    assert.equal(r.body.basis.has_budget, true);
-    assert.equal(r.body.basis.personal_only, false);
-    assert.ok(!JSON.stringify(r.body).includes(org.id), 'no person ids anywhere in the response');
   });
 
-  test('a stranger gets nothing, and signed-out gets 401', async () => {
-    assert.equal((await hit('GET', '/picks', 'stranger')).status, 404);
-    assert.equal((await hit('GET', '/picks', null)).status, 401);
+  test('returns only counts for the whole crew, never whose answers they are', async () => {
+    const asBen = await actAs(db, ben.id).rows('select public.crew_preferences($1) as p', [trip]); // Ben saved nothing but may see the aggregate
+    assert.equal(asBen[0].p.submitted, 2);
+    assert.deepEqual(asBen[0].p.interests, { Beaches: 2, Nightlife: 1, 'Water sports': 1 });
+    assert.deepEqual(asBen[0].p.vibes, { packed: 2 });
+    assert.ok(!JSON.stringify(asBen[0].p).includes(org.id), 'no person ids anywhere');
   });
 
   test('crew_preferences hides a lone other-person submission, like the budget average', async () => {
@@ -368,7 +355,7 @@ describe('expenses and settle up (A18 / A19)', () => {
 });
 
 describe('older databases are reported plainly, not crashed', () => {
-  test('without the newer migrations, the routes answer 503 needs_database_update (picks still works from own answers)', async () => {
+  test('without the newer migrations, the routes answer 503 needs_database_update (the stays list and the normal trip page still work)', async () => {
     const { freshDb: fresh } = await import('./pg.js');
     const old = await fresh({ upTo: '20261125092535_invitation_functions.sql' });
     const tk = new Map();
@@ -382,9 +369,6 @@ describe('older databases are reported plainly, not crashed', () => {
       assert.equal((await get('/votes')).status, 503);
       assert.equal((await get('/plan', 'POST')).status, 503);
       assert.equal((await get('/expenses', 'POST', { description: 'x', amount_rupees: 5, category: 'Food' })).status, 503);
-      const picks = await get('/picks');
-      assert.equal(picks.status, 200, 'picks falls back to the caller\'s own answers');
-      assert.equal((await picks.json()).basis.personal_only, true);
       const stays = await get('/stays');
       assert.equal(stays.status, 200);
       assert.equal((await stays.json()).shortlist_ready, false);

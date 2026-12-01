@@ -1,76 +1,11 @@
-// Pure logic behind picks, the plan builder and settle-up. No network, no database.
+// Pure logic behind the plan builder and settle-up. No network, no database.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { activitiesFor } from '../server/data/activities.js';
-import { DESTINATIONS } from '../server/data/destinations.js';
+import { activitiesFor, placesWithContent } from '../server/data/activities.js';
 import { staysFor } from '../server/data/stays.js';
 import { splitEqual } from '../server/lib/money.js';
 import { buildPlan, crewVibe, PlanError, selectOption } from '../server/lib/plan.js';
-import { crewTier, rankDestinations } from '../server/lib/picks.js';
 import { balancesFrom, minimalPayments } from '../server/lib/settle.js';
-
-const ids = (picks) => picks.map((p) => p.id);
-
-describe('picks: ranking order (A08)', () => {
-  test('a fixed local list of 10, each with an existing photo name and no price or rating fields', () => {
-    assert.equal(DESTINATIONS.length, 10);
-    for (const d of DESTINATIONS) {
-      assert.ok(d.photo && d.name && d.interests.length);
-      assert.ok(!('price' in d) && !('rating' in d));
-    }
-  });
-
-  test('a beach + nightlife + packed crew with a mid budget gets Goa first', () => {
-    const picks = rankDestinations({ interests: { Beaches: 3, Nightlife: 3, 'Water sports': 2 }, vibes: { packed: 3 }, averageMinor: 800_000, submitted: 3 });
-    assert.equal(picks[0].id, 'goa');
-    assert.match(picks[0].why, /Beaches \+ Nightlife/);
-  });
-
-  test('a trek + cafes + chill crew with a small budget ranks Kasol first, and Coorg ahead of Rishikesh', () => {
-    const picks = rankDestinations({ interests: { Treks: 3, Cafes: 3 }, vibes: { chill: 3 }, averageMinor: 500_000, submitted: 3 });
-    assert.equal(picks[0].id, 'kasol');
-    assert.ok(ids(picks).indexOf('coorg') < ids(picks).indexOf('rishikesh') || !ids(picks).includes('rishikesh'));
-  });
-
-  test('the average budget changes the order: the same crew with a bigger budget gets Coorg ahead of Kasol', () => {
-    const crew = { interests: { Treks: 3, Cafes: 3 }, vibes: { chill: 3 }, submitted: 3 };
-    const small = ids(rankDestinations({ ...crew, averageMinor: 500_000 }));
-    const big = ids(rankDestinations({ ...crew, averageMinor: 1_500_000 }));
-    assert.ok(small.indexOf('kasol') < small.indexOf('coorg'));
-    assert.ok(big.indexOf('coorg') < big.indexOf('kasol'));
-  });
-
-  test('interests outweigh vibe and budget: a crew that wants history ranks Jaipur above a cheap trek town', () => {
-    const picks = rankDestinations({ interests: { History: 4, Shopping: 3 }, vibes: { chill: 4 }, averageMinor: 400_000, submitted: 4 });
-    assert.ok(ids(picks).indexOf('jaipur') < ids(picks).indexOf('kasol') || !ids(picks).includes('kasol'));
-  });
-
-  test('3 to 5 picks, never more or fewer, each with a one-line why', () => {
-    for (const limit of [1, 3, 5, 9]) {
-      const picks = rankDestinations({ interests: { Beaches: 1 }, vibes: { chill: 1 }, submitted: 1 }, limit);
-      assert.ok(picks.length >= 3 && picks.length <= 5, `limit ${limit} gave ${picks.length}`);
-      for (const p of picks) assert.ok(p.why.endsWith('.') && !p.why.includes('\n'));
-    }
-  });
-
-  test('no preferences yet: list order, and an honest "starting point" reason (no made-up match)', () => {
-    const picks = rankDestinations({});
-    assert.deepEqual(ids(picks), ['goa', 'gokarna', 'pondicherry', 'coorg', 'munnar']);
-    assert.ok(picks.every((p) => p.why === 'A popular place to start.'));
-  });
-
-  test('deterministic: the same crew always gives the same order', () => {
-    const crew = { interests: { Cafes: 2, Beaches: 2 }, vibes: { balanced: 2 }, averageMinor: 900_000, submitted: 2 };
-    assert.deepEqual(rankDestinations(crew), rankDestinations({ ...crew }));
-  });
-
-  test('budget bands', () => {
-    assert.equal(crewTier(null), null);
-    assert.equal(crewTier(600_000), 'budget');
-    assert.equal(crewTier(600_001), 'mid');
-    assert.equal(crewTier(1_200_001), 'premium');
-  });
-});
 
 describe('plan builder', () => {
   const base = { destination: 'Goa', startDate: '2026-12-20', endDate: '2026-12-23', now: () => new Date('2026-11-30T10:00:00Z') };
@@ -126,13 +61,13 @@ describe('plan builder', () => {
 });
 
 describe('local lists are complete and honest', () => {
-  test('every destination has 12 activities (4 per block) and 4 stay ideas with a photo, and no prices', () => {
-    for (const d of DESTINATIONS) {
-      const acts = activitiesFor(d.id);
-      assert.equal(acts.length, 12, d.id);
-      for (const block of ['morning', 'afternoon', 'evening']) assert.equal(acts.filter((a) => a.block === block).length, 4, `${d.id} ${block}`);
-      const stays = staysFor(d.id);
-      assert.equal(stays.length, 4, d.id);
+  test('every place with content has 12 activities (4 per block) and 4 stay ideas with a photo, and no prices', () => {
+    for (const id of placesWithContent()) {
+      const acts = activitiesFor(id);
+      assert.equal(acts.length, 12, id);
+      for (const block of ['morning', 'afternoon', 'evening']) assert.equal(acts.filter((a) => a.block === block).length, 4, `${id} ${block}`);
+      const stays = staysFor(id);
+      assert.equal(stays.length, 4, id);
       for (const s of stays) assert.ok(s.photo && s.area && !/₹|\d{3,}/.test(JSON.stringify(s)));
     }
   });
@@ -203,5 +138,16 @@ describe('settle up: integer paise, fewest payments', () => {
 
   test('nobody owes anything: no payments', () => {
     assert.deepEqual(minimalPayments({ a: 0, b: 0 }), []);
+  });
+});
+
+describe('every place on the Where-to list has plan and stay content', () => {
+  test('Hampi, Havelock and Udaipur build a plan and have stay ideas, so choosing them is not a dead end', () => {
+    for (const place of ['Hampi', 'Havelock', 'Udaipur']) {
+      const plan = buildPlan({ destination: place, startDate: '2026-12-20', endDate: '2026-12-23', now: () => new Date('2026-11-30T10:00:00Z') });
+      assert.equal(plan.destination, place);
+      assert.equal(plan.days.length, 3);
+      assert.equal(staysFor(place.toLowerCase()).length, 4, place);
+    }
   });
 });

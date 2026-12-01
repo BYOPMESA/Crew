@@ -1,4 +1,4 @@
-// The seven planning screens rendered by the REAL browser modules under jsdom with a faked API. mount() also scans
+// The six planning screens (plan, stays, vote, expenses, settle up, experiences) rendered by the REAL browser modules under jsdom with a faked API. mount() also scans
 // for stray null/undefined text and runs the structural accessibility audit on every screen.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';
@@ -7,7 +7,6 @@ import { clearMe } from '../../public/js/lib/api.js';
 import { start } from '../../public/js/lib/router.js';
 import { experiencesScreen } from '../../public/js/screens/experiences.js';
 import { expensesScreen } from '../../public/js/screens/expenses.js';
-import { picksScreen } from '../../public/js/screens/picks.js';
 import { planScreen } from '../../public/js/screens/plan.js';
 import { settleScreen } from '../../public/js/screens/settle.js';
 import { stayDetailScreen, staysScreen } from '../../public/js/screens/stays.js';
@@ -25,63 +24,6 @@ const no$ = (node) => assert.ok(!/\$|undefined/.test(text(node)));
 beforeEach(() => {
   clearMe();
   resetDom(`/trips/${ID}`);
-});
-
-describe('picks (A08)', () => {
-  const picks = [
-    { id: 'goa', name: 'Goa', photo: 'beach', why: 'Matches your Beaches + Nightlife picks.' },
-    { id: 'gokarna', name: 'Gokarna', photo: 'gokarna', why: "Fits the crew's budget range." },
-    { id: 'pondicherry', name: 'Pondicherry', photo: 'pondicherry', why: 'A popular place to start.' },
-  ];
-  const data = (over = {}) => ({ picks, current: null, is_organiser: true, basis: { submitted: 2, has_budget: true, personal_only: false }, ...over });
-
-  test('shows the picks in the order the server ranked them, each with a photo, a name and a one-line why', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data() });
-    const node = mount(await picksScreen(ME, params));
-    assert.match(text(node.querySelector('h1')), /Picks for your crew/);
-    assert.ok(text(node).indexOf('Goa') < text(node).indexOf('Gokarna') && text(node).indexOf('Gokarna') < text(node).indexOf('Pondicherry'));
-    assert.match(text(node), /Matches your Beaches \+ Nightlife picks\./);
-    assert.match(text(node), /Ranked from 2 saved preference sets and the crew's average budget/);
-    assert.equal(node.querySelectorAll('[style*="/assets/photos/"]').length, 3);
-    assert.ok(!text(node).includes('₹') && !/\d+%/.test(text(node)), 'no invented prices or match percentages');
-    assert.ok(!/\bAI\b/.test(text(node)), 'not called AI');
-  });
-
-  test('tapping a card saves it as the trip destination through the existing update route, then opens the trip', async () => {
-    const calls = mockApi({ [`GET ${T('/picks')}`]: data(), [`PATCH ${T('')}`]: ({ body }) => ({ id: ID, ...body }) });
-    const node = mount(await picksScreen(ME, params));
-    node.querySelector('button[aria-label="Choose Gokarna"]').click();
-    await tick(30);
-    const patch = calls.filter((c) => c.method === 'PATCH');
-    assert.equal(patch.length, 1);
-    assert.deepEqual(patch[0].body, { destination: 'Gokarna' });
-    assert.equal(window.location.pathname, `/trips/${ID}`);
-  });
-
-  test('honest about thin data: nothing saved yet, or only your own answers', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data({ basis: { submitted: 0, has_budget: false, personal_only: false } }) });
-    let node = mount(await picksScreen(ME, params));
-    assert.match(text(node), /No preferences are saved yet/);
-    assert.equal(node.querySelector('.badge.best'), null, 'no "top pick" claim without any data');
-    mockApi({ [`GET ${T('/picks')}`]: data({ basis: { submitted: 1, has_budget: false, personal_only: true } }) });
-    node = mount(await picksScreen(ME, params));
-    assert.match(text(node), /your own saved preferences/);
-  });
-
-  test('a member sees the picks but cannot choose; a failed save shows the error and stays', async () => {
-    mockApi({ [`GET ${T('/picks')}`]: data({ is_organiser: false }) });
-    let node = mount(await picksScreen(ME, params));
-    assert.equal(node.querySelectorAll('button[aria-label^="Choose"]').length, 0);
-    assert.match(text(node), /Only the organiser can choose/);
-
-    mockApi({ [`GET ${T('/picks')}`]: data(), [`PATCH ${T('')}`]: { status: 404, body: { error: 'not_found', message: 'Not found.' } } });
-    resetDom(`/trips/${ID}/picks`);
-    node = mount(await picksScreen(ME, params));
-    node.querySelector('button[aria-label="Choose Goa"]').click();
-    await tick(30);
-    assert.equal(node.querySelector('.err').hidden, false);
-    assert.equal(window.location.pathname, `/trips/${ID}/picks`);
-  });
 });
 
 describe('plan (A10 / A11 / B07)', () => {
@@ -475,5 +417,57 @@ describe('experiences (A14 / A14b)', () => {
     const node = mount(await experiencesScreen(ME, params));
     assert.match(text(node), /Voting needs a database update/);
     assert.ok([...node.querySelectorAll('button')].filter((b) => b.textContent === 'Vote').every((b) => b.disabled));
+  });
+});
+
+describe('bottom bar: Expenses tab (as in the a18/a19/b09/b10 mockups)', () => {
+  const members = [{ user_id: 'me-1', display_name: 'Saqeeb Chand', role: 'organiser' }];
+  const empty = { members, total_minor: 0, my_share_minor: 0, i_owe_minor: 0, by_category: [], expenses: [] };
+
+  test('Expenses and Settle up show the bar with the Expenses tab marked as the current page', async () => {
+    mockApi({ [`GET ${T('/expenses')}`]: empty, [`GET ${T('/settle')}`]: { me: 'me-1', owed_to_me_minor: 0, i_owe_minor: 0, payments: [], settled_up: true } });
+    for (const screenFn of [expensesScreen, settleScreen]) {
+      const node = mount(await screenFn(ME, params));
+      const tabs = [...node.querySelectorAll('nav[aria-label="Main"] a')].map((a) => [a.getAttribute('aria-label'), a.getAttribute('href')]);
+      assert.deepEqual(tabs, [['Home', '/'], ['Expenses', `/trips/${ID}/expenses`], ['Profile', '/profile']]);
+      assert.equal(node.querySelector('nav a[aria-current="page"]').getAttribute('aria-label'), 'Expenses');
+    }
+  });
+});
+
+describe('bottom bar on every step inside a trip', () => {
+  const steps = ['preferences', 'basics', 'where', 'picks', 'invite', 'plan', 'stays', 'stays/goa-stay-0', 'experiences', 'vote', 'welcome', 'waiting', 'expenses', 'settle'];
+  const tabs = (node) => [...node.querySelectorAll('nav[aria-label="Main"] a')].map((a) => a.getAttribute('aria-label'));
+
+  test('every trip step has Home, Expenses and Profile, and Expenses links to this trip', async () => {
+    const { screen } = await import('../../public/js/lib/ui.js');
+    const { h } = await import('../../public/js/lib/dom.js');
+    for (const step of steps) {
+      resetDom(`/trips/${ID}/${step}`);
+      const node = mount(screen(h('h1', {}, 'A step')));
+      assert.deepEqual(tabs(node), ['Home', 'Expenses', 'Profile'], step);
+      assert.equal(node.querySelector('nav a[aria-label="Expenses"]').getAttribute('href'), `/trips/${ID}/expenses`, step);
+      assert.equal(node.querySelectorAll('nav').length, 1, `${step}: exactly one bar`);
+    }
+  });
+
+  test('the trip dashboard keeps its single bar, and screens outside a trip are unchanged', async () => {
+    const { screen, bottomNav } = await import('../../public/js/lib/ui.js');
+    const { h } = await import('../../public/js/lib/dom.js');
+    resetDom(`/trips/${ID}`);
+    assert.equal(mount(screen(h('h1', {}, 'Dash'), bottomNav('home', ID))).querySelectorAll('nav').length, 1, 'no second bar');
+    for (const outside of ['/login', '/signup', `/join/AbCdEfGhIjKlMnOpQrStUvWxYz012345`, '/profile']) {
+      resetDom(outside);
+      assert.equal(mount(screen(h('h1', {}, 'Out'))).querySelectorAll('nav').length, 0, outside);
+    }
+  });
+
+  test('real screens: Plan, Vote and Stays carry the bar with the Expenses tab', async () => {
+    resetDom(`/trips/${ID}/plan`);
+    mockApi({ [`GET ${T('/plan')}`]: { plan: null, is_organiser: false, destination: 'Goa', start_date: '2026-12-20', end_date: '2026-12-22' } });
+    assert.deepEqual(tabs(mount(await planScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
+    resetDom(`/trips/${ID}/stays`);
+    mockApi({ [`GET ${T('/stays')}`]: { destination: 'Atlantis', supported: false, stays: [], shortlist: { mine: [], counts: {} }, shortlist_ready: true } });
+    assert.deepEqual(tabs(mount(await staysScreen(ME, params))), ['Home', 'Expenses', 'Profile']);
   });
 });

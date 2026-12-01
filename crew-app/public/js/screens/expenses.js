@@ -2,7 +2,7 @@ import { api } from '../lib/api.js';
 import { h } from '../lib/dom.js';
 import { firstName } from '../lib/format.js';
 import { head, money } from '../lib/trip-ui.js';
-import { busy, errorBox, link, screen } from '../lib/ui.js';
+import { bottomNav, busy, errorBox, link, screen } from '../lib/ui.js';
 
 const CATEGORIES = ['Stay', 'Food', 'Travel', 'Activities', 'Other'];
 
@@ -85,5 +85,5 @@ export async function expensesScreen(me, { params }) {
     ].filter(Boolean)); // replaceChildren would print a literal "false" for a skipped item
   }
   paint();
-  return screen(head(`/trips/${id}`, 'Back to trip', 'Trip expenses', h('em', {}, 'Expenses.')), root);
+  return screen(head(`/trips/${id}`, 'Back to trip', 'Trip expenses', h('em', {}, 'Expenses.')), root, bottomNav('expenses', id));
 }

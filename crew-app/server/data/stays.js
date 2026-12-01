@@ -70,6 +70,24 @@ const RAW = {
     ['Kotagiri', 'Cabin', 'Hill stay away from the crowds.'],
     ['Charing Cross area', 'Hostel', 'Central and walkable.'],
   ],
+  hampi: [
+    ['Hampi Bazaar', 'Hostel', 'Next to Virupaksha Temple; walkable to the main sights.'],
+    ['Virupapur Gadde', 'Cabin', 'Across the river, relaxed and full of cafes (a coracle or boat ride from Hampi).'],
+    ['Kamalapur', '3-star hotel', 'Near the Vittala-side monuments, with more standard hotels.'],
+    ['Anegundi', 'Villa', 'Quiet village side of the river for a group.'],
+  ],
+  havelock: [
+    ['Govind Nagar', 'Hostel', 'The main hub near the jetty, cafes and market.'],
+    ['Radhanagar Beach area', 'Resort', 'Close to the best-known beach.'],
+    ['Vijaynagar Beach', '3-star hotel', 'Quieter eastern side of the island.'],
+    ['Kalapathar', 'Cabin', 'Simple stays along the road to Kalapathar Beach.'],
+  ],
+  udaipur: [
+    ['Old City by Lake Pichola', '3-star hotel', 'Walkable to the City Palace and lakeside ghats.'],
+    ['Fateh Sagar Lake', 'Hostel', 'Lake views and rooftop cafes, a short ride from the old town.'],
+    ['Hiran Magri', 'Villa', 'Quiet residential area good for a group.'],
+    ['Ambamata', 'Resort', 'Calmer lakeside area with larger properties.'],
+  ],
 };
 
 export function staysFor(destinationId) {

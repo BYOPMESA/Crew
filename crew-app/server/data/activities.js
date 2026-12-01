@@ -1,4 +1,4 @@
-// Local list of well-known things to do, per destination (ids match server/data/destinations.js).
+// Local list of well-known things to do, per place (keyed by lower-cased name: see placeKey below).
 // Titles only: no prices, ratings, opening hours or "reviews" (none of that is real data here).
 // Format: [title, block, interests it suits]. Four per time block.
 const RAW = {
@@ -142,9 +142,59 @@ const RAW = {
     ['Cafe evening', 'evening', ['Cafes']],
     ['Bonfire at the stay', 'evening', ['Nightlife']],
   ],
+  hampi: [
+    ['Virupaksha Temple', 'morning', ['History']],
+    ['Sunrise from Matanga Hill', 'morning', ['Treks']],
+    ['Vittala Temple and the Stone Chariot', 'morning', ['History']],
+    ['Breakfast at a cafe near Hampi Bazaar', 'morning', ['Cafes']],
+    ['Hemakuta Hill temples', 'afternoon', ['History']],
+    ['Lotus Mahal and the Elephant Stables', 'afternoon', ['History']],
+    ['Coracle ride on the Tungabhadra', 'afternoon', ['Water sports']],
+    ['Browsing Hampi Bazaar', 'afternoon', ['Shopping']],
+    ['Sunset from Hemakuta Hill', 'evening', ['History']],
+    ['Cafes across the river at Virupapur Gadde', 'evening', ['Cafes']],
+    ['Evening walk along the Tungabhadra', 'evening', []],
+    ['Dinner near the bazaar', 'evening', []],
+  ],
+  havelock: [
+    ['Sunrise at Govind Nagar Beach', 'morning', ['Beaches']],
+    ['Elephant Beach snorkelling', 'morning', ['Water sports', 'Beaches']],
+    ['Scuba diving at Havelock', 'morning', ['Water sports']],
+    ['Breakfast at a cafe in Govind Nagar', 'morning', ['Cafes']],
+    ['Radhanagar Beach', 'afternoon', ['Beaches']],
+    ['Kalapathar Beach', 'afternoon', ['Beaches']],
+    ['Seafood lunch', 'afternoon', ['Seafood']],
+    ['Kayaking through the mangroves', 'afternoon', ['Water sports']],
+    ['Sunset at Radhanagar Beach', 'evening', ['Beaches']],
+    ['Seafood dinner in Govind Nagar', 'evening', ['Seafood']],
+    ['Evening stroll through Govind Nagar market', 'evening', ['Shopping']],
+    ['Beach bonfire evening', 'evening', ['Nightlife']],
+  ],
+  udaipur: [
+    ['City Palace', 'morning', ['History']],
+    ['Jagdish Temple', 'morning', ['History']],
+    ['Bagore Ki Haveli', 'morning', ['History']],
+    ['Cafe breakfast by Lake Pichola', 'morning', ['Cafes']],
+    ['Boat ride on Lake Pichola', 'afternoon', ['Water sports']],
+    ['Saheliyon Ki Bari', 'afternoon', ['History']],
+    ['Shopping in Hathi Pol bazaar', 'afternoon', ['Shopping']],
+    ['Fateh Sagar Lake', 'afternoon', []],
+    ['Sunset at Ambrai Ghat', 'evening', []],
+    ['Rooftop dinner with a lake view', 'evening', []],
+    ['Cultural show at Bagore Ki Haveli', 'evening', ['History']],
+    ['Evening walk around the lake ghats', 'evening', []],
+  ],
 };
 
 export const BLOCKS = ['morning', 'afternoon', 'evening'];
+
+/**
+ * The key a destination's content is stored under: its name, lower-cased ("Goa" -> "goa"). This is NOT a list of
+ * destinations to choose from (that is the sourced catalogue in server/data/destinations.js); it only finds the
+ * things-to-do and stay ideas written for a place, if we have any. A freely typed place with no content gets none.
+ */
+export const placeKey = (name) => String(name ?? '').trim().toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '');
+export const placesWithContent = () => Object.keys(RAW);
 
 /** Activities for a destination id, each with a stable id such as "goa-3", or [] if we have nothing for it. */
 export function activitiesFor(destinationId) {

@@ -6,7 +6,7 @@ import { actAs } from './pg.js';
 
 const wrapJson = (inner) => `select coalesce(jsonb_agg(to_jsonb(r)), '[]'::jsonb) as j from (${inner}) r`;
 const asError = (e) => ({ data: null, error: { message: e.message, code: e.code } });
-const SCALAR_FUNCTIONS = new Set(['crew_preferences', 'vote_summary', 'add_expense']);
+const SCALAR_FUNCTIONS = new Set(['crew_preferences', 'vote_summary', 'add_expense', 'crew_destination_ranking']);
 const isJson =(v) => v !== null && typeof v === 'object';
 // JS objects/arrays become jsonb parameters; everything else is passed through as is.
 const bind = (v) => (isJson(v) ? JSON.stringify(v) : v);
