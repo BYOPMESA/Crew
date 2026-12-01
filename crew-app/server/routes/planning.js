@@ -41,7 +41,7 @@ export function planningRoutes({ gateway, config }) {
   // Validate :id for everything under /api/trips/:id, then only require a session for the paths handled here
   // (everything else falls through to the other trip routes untouched).
   router.use((req, res, next) => (uuidParam.safeParse(req.params.id).success ? next() : res.status(404).json({ error: 'not_found' })));
-  router.use(['/plan', '/stays', '/votes', '/experiences', '/expenses', '/settle', '/settlements'], auth);
+  router.use(['/plan', '/stays', '/votes', '/experiences', '/expenses', '/settle', '/settlements', '/my-budget'], auth);
 
   async function loadTrip(req, res) {
     const { data, error } = await req.db
@@ -356,6 +356,48 @@ export function planningRoutes({ gateway, config }) {
       const { data, error } = await req.db.rpc('add_expense', { p_trip: req.params.id, p_payer: payer, p_description: body.description, p_amount: amount, p_category: body.category, p_splits: splits });
       if (error) return fail(res, error);
       res.status(201).json({ id: data, amount_minor: amount, splits });
+    }),
+  );
+
+  // "Where am I": how much of MY OWN budget is left on this trip. Only ever about the signed-in person: their private budget
+  // (RLS lets a member read only their own row) minus their share of what the crew has spent. All integer paise.
+  router.get(
+    '/my-budget',
+    wrap(async (req, res) => {
+      const trip = await loadTrip(req, res); // 404 for anyone who is not on this trip
+      if (!trip) return;
+      const me = req.user.id;
+      const [b, ex] = await Promise.all([
+        req.db.from('member_budgets').select('amount_minor').eq('trip_id', req.params.id).eq('user_id', me).maybeSingle(),
+        req.db.from('expenses').select('id, description, category, amount_minor, payer_id, created_at').eq('trip_id', req.params.id).order('created_at', { ascending: false }),
+      ]);
+      if (b.error) return sendDbError(res, b.error);
+      if (ex.error) return sendDbError(res, ex.error);
+      let mine = [];
+      if (ex.data.length) {
+        const sp = await req.db.from('expense_splits').select('expense_id, share_minor').eq('user_id', me).in('expense_id', ex.data.map((e) => e.id));
+        if (sp.error) return sendDbError(res, sp.error);
+        mine = sp.data;
+      }
+      const share = new Map(mine.map((s) => [s.expense_id, Number(s.share_minor)]));
+      const rows = ex.data
+        .filter((e) => share.has(e.id))
+        .map((e) => ({ id: e.id, description: e.description, category: e.category, my_share_minor: share.get(e.id), paid_by_me: e.payer_id === me, created_at: e.created_at }));
+      const spent = rows.reduce((a, r) => a + r.my_share_minor, 0);
+      const budget = b.data ? Number(b.data.amount_minor) : null;
+      const byCategory = CATEGORIES.map((category) => ({ category, amount_minor: rows.filter((r) => r.category === category).reduce((a, r) => a + r.my_share_minor, 0) })).filter((c) => c.amount_minor > 0);
+      res.json({
+        trip_name: trip.name,
+        destination: trip.destination,
+        budget_minor: budget,
+        spent_minor: spent,
+        left_minor: budget == null ? null : budget - spent,
+        over_budget: budget != null && spent > budget,
+        paid_by_me_minor: ex.data.filter((e) => e.payer_id === me).reduce((a, e) => a + Number(e.amount_minor), 0),
+        expense_count: rows.length,
+        by_category: byCategory,
+        expenses: rows.slice(0, 6),
+      });
     }),
   );
 
